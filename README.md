@@ -1,10 +1,14 @@
 # NirvachanOps — Nepal Local Election Campaign Dashboard (2084 BS)
 
-A privacy-first, frontend-only React + Vite + Tailwind CSS demo implementing the operational, ground-issue resolution, financial, and compliance workflows for a local-level election campaign in Nepal ([requirements specification](./Nepal%20local%20election%20campaign%20dashboard%20requirements.md)).
+A privacy-first, open-source campaign operations desk and public candidate portal built for local-level elections in Nepal using React, Vite, and Tailwind CSS.
 
 **Live Demo (GitHub Pages):** [https://open-tech-community.github.io/nirvachan-ops/](https://open-tech-community.github.io/nirvachan-ops/)
 
-> **Demo & Legal Notice:** This repository is a **client-side frontend prototype with demo data** persisted in `localStorage`. It has no backend server or real authentication, and it does not constitute legal advice. Before any live election deployment in Nepal, a Nepali lawyer must review the voter-roll import, visit workflows, consent text, and retention schedule against the **Individual Privacy Act, 2075** and the **2084 Election Code of Conduct**.
+## Why This Exists & Current Status
+
+This project is released openly as a small contribution toward closing the **quality-software gap** and improving **ease of access to reliable civic technology for everyone**—because fair, well-organized tools belong in the hands of every local campaign, not just well-funded teams. That is what practical democracy looks like.
+
+> **Work in Progress (Frontend Demo Only):** This is **not the complete version** yet. What is live today is the **frontend prototype** with demo data persisted in browser `localStorage`. **The backend system is currently on the way** (server-side API, isolated multi-tenant database with PostGIS, real authentication & 2FA, encrypted backups, and offline sync endpoints). Before any live election deployment in Nepal, a Nepali lawyer should also review voter-roll imports, visit workflows, consent text, and data retention against the **Individual Privacy Act, 2075** and the **2084 Election Code of Conduct**.
 
 ---
 
@@ -138,6 +142,15 @@ This repository includes [`.github/workflows/deploy-pages.yml`](./.github/workfl
         ├── PlatformAdminScreen.jsx     # Platform customers & billing console (locked by default)
         └── PlatformLockedScreen.jsx    # Operator-only lock screen for /platform/
 ```
+
+---
+
+## Roadmap (What's Next)
+
+- [x] **Frontend Operations Demo:** Private staff workspace, ground-issue resolution desk, walk sheets, voter station finder, finance/ads compliance, and public candidate website
+- [ ] **Backend System (In Progress):** REST/API service, PostgreSQL + PostGIS tenant isolation, server-enforced 2FA, audit trails, encrypted backups, and offline sync queue
+- [ ] **SMS & Field PWA:** Local SMS gateway integration for 2FA/team notices and installable offline mobile caching
+- [ ] **Legal & Load Gate:** Legal review of Nepali consent & voter-roll fields plus pre-window load testing
 
 ---
 

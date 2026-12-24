@@ -4,7 +4,7 @@ Thank you for contributing! Please review the project's scope and privacy guardr
 
 ## Non-Negotiable Privacy & Scope Rules
 
-Contributions **must not** introduce any out-of-scope features from [Nepal local election campaign dashboard requirements.md](./Nepal%20local%20election%20campaign%20dashboard%20requirements.md):
+Contributions **must not** introduce any out-of-scope features that violate Nepal election compliance or voter privacy:
 
 1. **No voter political profiling:** Do not add fields for voting intention, support scores, party affiliation, caste, religion, citizenship number, or date of birth on voters or households.
 2. **No polling-day voter tracking or transport:** Do not track whether an individual voter has cast a ballot or coordinate voter transport.
