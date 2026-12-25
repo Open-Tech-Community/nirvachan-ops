@@ -5,10 +5,16 @@ import {
   NavigationControl,
   AttributionControl,
   LngLatBounds,
+  setWorkerUrl,
 } from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { LocateFixed, Layers, WifiOff, AlertTriangle, Calendar, X } from 'lucide-react';
 import { KIRTIPUR_MAP_CENTER } from '../data/demoData';
+
+if (typeof window !== 'undefined' && maplibreWorkerUrl) {
+  setWorkerUrl(new URL(maplibreWorkerUrl, window.location.href).href);
+}
 
 const VECTOR_STYLES = {
   positron: {
@@ -142,6 +148,7 @@ export default function MapLibreWardMap({
   const [showIssues, setShowIssues] = useState(true);
   const [showEvents, setShowEvents] = useState(true);
   const [activePin, setActivePin] = useState(null); // { kind: 'issue'|'event', item }
+  const [isDetailedZoom, setIsDetailedZoom] = useState(false);
 
   const effectiveOffline = offlineMode || tileFallback;
   const effectiveOfflineRef = useRef(effectiveOffline);
@@ -275,6 +282,9 @@ export default function MapLibreWardMap({
     };
 
     map.on('style.load', handleStyleLoad);
+    map.on('zoomend', () => {
+      setIsDetailedZoom(map.getZoom() >= 14.0);
+    });
 
     map.on('click', 'toles-fill', (e) => {
       const feature = e.features?.[0];
@@ -295,13 +305,12 @@ export default function MapLibreWardMap({
 
     map.on('error', (evt) => {
       const msg = String(evt?.error?.message || '').toLowerCase();
-      if (
-        !effectiveOfflineRef.current &&
-        (msg.includes('failed to fetch') ||
-          msg.includes('network') ||
-          msg.includes('load') ||
-          evt?.sourceId === 'openmaptiles')
-      ) {
+      const isTileOrStyleNetworkErr =
+        evt?.sourceId === 'openmaptiles' ||
+        msg.includes('failed to fetch') ||
+        msg.includes('networkerror') ||
+        msg.includes('tiles.openfreemap.org');
+      if (!effectiveOfflineRef.current && isTileOrStyleNetworkErr) {
         setTileFallback(true);
       }
     });
@@ -310,6 +319,7 @@ export default function MapLibreWardMap({
     if (initialBounds) {
       map.fitBounds(initialBounds, { padding: 44, maxZoom: 15, duration: 0 });
     }
+    setIsDetailedZoom(map.getZoom() >= 14.0);
 
     return () => {
       for (const m of markersRef.current) m.remove();
@@ -356,23 +366,34 @@ export default function MapLibreWardMap({
 
       const el = document.createElement('button');
       el.type = 'button';
+      const showFullLabel = isDetailedZoom || isSelected;
       el.className = [
-        'px-1.5 py-0.5 rounded border text-[10px] leading-tight text-center shadow-2xs transition-opacity',
+        'px-1.5 py-0.5 rounded border leading-tight text-center shadow-2xs transition-opacity',
+        showFullLabel ? 'text-[10px]' : 'text-[9px]',
         isSelected
           ? 'bg-[#19232f] text-white border-[#19232f] font-semibold z-20'
           : 'bg-white/90 text-[#111315] border-[#d4d2c9] font-medium hover:bg-white',
         isVisible ? 'cursor-pointer opacity-100' : 'pointer-events-none opacity-25',
       ].join(' ');
-      const titleDiv = document.createElement('div');
-      titleDiv.className = 'whitespace-nowrap';
-      titleDiv.textContent = `${tl.wardId} · ${lang === 'ne' ? tl.nameNe : tl.nameEn}`;
 
-      const metaDiv = document.createElement('div');
-      metaDiv.className = 'text-[9px] font-mono opacity-80';
-      metaDiv.textContent = `${covPct}% · ${ratingsDict[tl.rating]}`;
+      if (showFullLabel) {
+        const titleDiv = document.createElement('div');
+        titleDiv.className = 'whitespace-nowrap';
+        titleDiv.textContent = `${tl.wardId} · ${lang === 'ne' ? tl.nameNe : tl.nameEn}`;
 
-      el.appendChild(titleDiv);
-      el.appendChild(metaDiv);
+        const metaDiv = document.createElement('div');
+        metaDiv.className = 'text-[9px] font-mono opacity-80';
+        metaDiv.textContent = `${covPct}% · ${ratingsDict[tl.rating]}`;
+
+        el.appendChild(titleDiv);
+        el.appendChild(metaDiv);
+      } else {
+        const compactDiv = document.createElement('div');
+        compactDiv.className = 'whitespace-nowrap font-mono';
+        compactDiv.textContent = `${tl.id} · ${covPct}%`;
+        el.title = `${tl.wardId} · ${lang === 'ne' ? tl.nameNe : tl.nameEn} (${covPct}% · ${ratingsDict[tl.rating]})`;
+        el.appendChild(compactDiv);
+      }
 
       if (isVisible) {
         el.addEventListener('click', (ev) => {
@@ -455,7 +476,7 @@ export default function MapLibreWardMap({
         markersRef.current.push(marker);
       });
     }
-  }, [toles, filteredToles, pollingStations, issues, events, showIssues, showEvents, selectedToleId, lang, ratingsDict]);
+  }, [toles, filteredToles, pollingStations, issues, events, showIssues, showEvents, selectedToleId, isDetailedZoom, lang, ratingsDict]);
 
   // Fit bounds when ward filter changes
   useEffect(() => {
