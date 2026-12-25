@@ -113,6 +113,50 @@ function loadPersistedOfflineQueue() {
   return [];
 }
 
+function computeLiveNepalClock(electionDateAd = '2027-04-28') {
+  const now = new Date();
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kathmandu',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const parts = Object.fromEntries(fmt.formatToParts(now).map((p) => [p.type, p.value]));
+  const dateAd = `${parts.year}-${parts.month}-${parts.day}`;
+  const hh = Number(parts.hour === '24' ? '00' : parts.hour);
+  const mm = Number(parts.minute);
+  const time = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  const mins = hh * 60 + mm;
+
+  const dNow = new Date(`${dateAd}T00:00:00Z`);
+  const dPoll = new Date(`${(electionDateAd || '2027-04-28').slice(0, 10)}T00:00:00Z`);
+  const daysToPolling = Math.round((dPoll - dNow) / 86400000);
+
+  let windowState = 'ACTIVE';
+  if (daysToPolling > 17) windowState = 'PRE_WINDOW';
+  else if (daysToPolling === 0) windowState = 'POLLING_DAY';
+  else if (daysToPolling < 0) windowState = 'POST_RESULTS';
+  else if (daysToPolling <= 2) windowState = 'SILENCE';
+  else if (mins < 7 * 60 || mins > 19 * 60) windowState = 'AFTER_HOURS';
+
+  const allowsEvents = daysToPolling <= 17 && daysToPolling > 2;
+  const allowsRealVisits = allowsEvents && mins >= 7 * 60 && mins <= 19 * 60;
+  return {
+    id: 'LIVE',
+    labelEn: `Nepal Time · ${dateAd} ${time}`,
+    labelNe: `नेपाल समय · ${dateAd} ${time}`,
+    dateAd,
+    time,
+    daysToPolling,
+    windowState,
+    allowsRealVisits,
+    allowsEvents,
+  };
+}
+
 function buildInitialState() {
   if (!IS_DEMO_MODE) {
     return {
@@ -125,8 +169,25 @@ function buildInitialState() {
       clockId: 'ACTIVE',
       trainingMode: false,
       offlineMode: false,
-      config: INITIAL_CAMPAIGN_CONFIG,
-      publicCandidateProfile: CANDIDATE_PUBLIC_PROFILE,
+      config: {
+        campaignId: '',
+        campaignNameEn: 'NirvachanOps Campaign Desk',
+        campaignNameNe: 'निर्वाचनअप्स अभियान डेस्क',
+        localLevelType: 'municipality',
+        localLevelNameEn: 'Local Level',
+        localLevelNameNe: 'स्थानीय तह',
+        districtEn: '',
+        districtNe: '',
+        partyNameOptional: '',
+        electionDateAd: '2027-04-28',
+        resultsDateAd: null,
+        mayorLimit: 450000,
+        wardLimit: 200000,
+        twoFactorEnforced: true,
+        lastBackupAt: null,
+        postsContested: INITIAL_CAMPAIGN_CONFIG.postsContested,
+      },
+      publicCandidateProfile: null,
       publicFinanceSummary: null,
       publicConsentTextNe: CONSENT_TEXT_NE,
       platformPlans: [],
@@ -393,12 +454,10 @@ export function CampaignProvider({ children }) {
           await hydrateCampaignFromServer(me.user);
         } catch {
           setAuthToken(null);
-          if (state.portalView === 'public') {
-            await hydratePublicFromServer();
-          }
+          await hydratePublicFromServer();
         }
       })();
-    } else if (state.portalView === 'public') {
+    } else {
       hydratePublicFromServer();
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -463,10 +522,12 @@ export function CampaignProvider({ children }) {
     [state.roleId]
   );
 
-  const activeClock = useMemo(
-    () => CLOCK_SCENARIOS.find((c) => c.id === state.clockId) || CLOCK_SCENARIOS[0],
-    [state.clockId]
-  );
+  const activeClock = useMemo(() => {
+    if (!IS_DEMO_MODE) {
+      return computeLiveNepalClock(state.config?.electionDateAd);
+    }
+    return CLOCK_SCENARIOS.find((c) => c.id === state.clockId) || CLOCK_SCENARIOS[0];
+  }, [state.clockId, state.config?.electionDateAd]);
 
   const t = TRANSLATIONS[state.lang] || TRANSLATIONS.en;
   const currentActorName = state.lang === 'ne' ? activeRole.nameNe : activeRole.nameEn;

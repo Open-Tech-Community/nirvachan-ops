@@ -54,7 +54,11 @@ export default function LoginScreen() {
             नि
           </div>
           <span className="text-sm font-semibold text-[#111315]">
-            {lang === 'ne' ? state.config.campaignNameNe : 'Kirtipur 2084 · Campaign Desk'}
+            {lang === 'ne'
+              ? state.config.campaignNameNe
+              : isDemoMode
+                ? 'Kirtipur 2084 · Campaign Desk'
+                : state.config.campaignNameEn}
           </span>
         </div>
 

@@ -63,6 +63,7 @@ export default function Layout({ children }) {
   const {
     state,
     t,
+    isDemoMode,
     activeRole,
     activeClock,
     toast,
@@ -158,37 +159,41 @@ export default function Layout({ children }) {
 
         {simOpen && (
           <div className="space-y-2 pt-1 text-[11px]">
-            <div>
-              <label className="block text-[#7e8b9b] mb-0.5">{t.layout.previewRole}</label>
-              <select
-                aria-label="Active Role"
-                value={state.roleId}
-                onChange={(e) => setRoleId(e.target.value)}
-                className="w-full px-2 py-1.5 rounded bg-[#1f2b3a] border border-white/10 text-white text-[11px]"
-              >
-                {ROLES.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {lang === 'ne' ? r.nameNe : r.nameEn}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {isDemoMode && (
+              <>
+                <div>
+                  <label className="block text-[#7e8b9b] mb-0.5">{t.layout.previewRole}</label>
+                  <select
+                    aria-label="Active Role"
+                    value={state.roleId}
+                    onChange={(e) => setRoleId(e.target.value)}
+                    className="w-full px-2 py-1.5 rounded bg-[#1f2b3a] border border-white/10 text-white text-[11px]"
+                  >
+                    {ROLES.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {lang === 'ne' ? r.nameNe : r.nameEn}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            <div>
-              <label className="block text-[#7e8b9b] mb-0.5">{t.layout.clockScenario}</label>
-              <select
-                aria-label="Campaign Clock Scenario"
-                value={state.clockId}
-                onChange={(e) => setClockId(e.target.value)}
-                className="w-full px-2 py-1.5 rounded bg-[#1f2b3a] border border-white/10 text-white text-[11px]"
-              >
-                {CLOCK_SCENARIOS.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {lang === 'ne' ? c.labelNe : c.labelEn}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <div>
+                  <label className="block text-[#7e8b9b] mb-0.5">{t.layout.clockScenario}</label>
+                  <select
+                    aria-label="Campaign Clock Scenario"
+                    value={state.clockId}
+                    onChange={(e) => setClockId(e.target.value)}
+                    className="w-full px-2 py-1.5 rounded bg-[#1f2b3a] border border-white/10 text-white text-[11px]"
+                  >
+                    {CLOCK_SCENARIOS.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {lang === 'ne' ? c.labelNe : c.labelEn}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
 
             <div className="grid grid-cols-2 gap-1.5">
               <button
@@ -213,13 +218,15 @@ export default function Layout({ children }) {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={resetDemo}
-              className="w-full py-1.5 rounded bg-white/5 hover:bg-white/10 text-[#9aa8b8] flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" /> {t.layout.resetDemoData}
-            </button>
+            {isDemoMode && (
+              <button
+                type="button"
+                onClick={resetDemo}
+                className="w-full py-1.5 rounded bg-white/5 hover:bg-white/10 text-[#9aa8b8] flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" /> {t.layout.resetDemoData}
+              </button>
+            )}
           </div>
         )}
 

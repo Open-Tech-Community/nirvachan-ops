@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import pyotp
 from sqlalchemy.orm import Session
@@ -188,9 +188,13 @@ def seed_initial_production(
     admin_name: str = "Campaign Admin",
     municipality_en: str = "Kirtipur Municipality",
     municipality_ne: str = "कीर्तिपुर नगरपालिका",
+    campaign_name_en: Optional[str] = None,
+    campaign_name_ne: Optional[str] = None,
     district_en: str = "Kathmandu",
+    party_name_optional: str = "",
     election_date_str: str = "2027-04-28",
     num_wards: int = 6,
+    candidate_profile: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, str]:
     """Seed a clean production tenant and initial Campaign Manager user."""
     ensure_default_plans(db)
@@ -199,10 +203,11 @@ def seed_initial_production(
     if db.get(Tenant, tenant_id) is None:
         elec_date = date.fromisoformat(election_date_str)
         res_date = date.fromordinal(elec_date.toordinal() + 5)
+        profile_data = candidate_profile if candidate_profile is not None else DEFAULT_CANDIDATE_PROFILE
         tenant = Tenant(
             id=tenant_id,
-            campaign_name_en=f"{municipality_en} Campaign",
-            campaign_name_ne=f"{municipality_ne} अभियान",
+            campaign_name_en=(campaign_name_en or f"{municipality_en} Campaign").strip(),
+            campaign_name_ne=(campaign_name_ne or f"{municipality_ne} अभियान").strip(),
             customer_type="Independent Slate",
             local_level_type="municipality",
             local_level_name_en=municipality_en,
@@ -210,7 +215,7 @@ def seed_initial_production(
             district_en=district_en,
             district_ne=district_en,
             province="Bagmati",
-            party_name_optional="",
+            party_name_optional=party_name_optional.strip(),
             election_date_ad=elec_date,
             results_date_ad=res_date,
             mayor_limit=450000,
@@ -227,7 +232,7 @@ def seed_initial_production(
             contact_name=admin_name,
             contact_email=admin_email,
             isolation_schema="tenant_prod_01",
-            candidate_profile=DEFAULT_CANDIDATE_PROFILE,
+            candidate_profile=profile_data,
         )
         db.add(tenant)
         db.flush()
@@ -275,6 +280,76 @@ def seed_initial_production(
         "email": admin_email,
         "totpSecret": totp_secret,
         "provisioningUri": provisioning_uri,
+    }
+
+
+def update_tenant_content(
+    db: Session,
+    *,
+    tenant_id: Optional[str] = None,
+    use_default_sample: bool = False,
+    candidate_profile_override: Optional[Dict[str, Any]] = None,
+    profile_patch: Optional[Dict[str, Any]] = None,
+    campaign_name_en: Optional[str] = None,
+    campaign_name_ne: Optional[str] = None,
+    municipality_en: Optional[str] = None,
+    municipality_ne: Optional[str] = None,
+    district_en: Optional[str] = None,
+    party_name_optional: Optional[str] = None,
+    election_date_str: Optional[str] = None,
+    mayor_limit: Optional[int] = None,
+    ward_limit: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Update campaign metadata and public candidate_profile content on an existing tenant."""
+    if tenant_id:
+        tenant = db.get(Tenant, tenant_id)
+    else:
+        tenant = db.query(Tenant).order_by(Tenant.created_at).first()
+    if tenant is None:
+        raise ValueError("No tenant found to update content.")
+
+    if campaign_name_en is not None:
+        tenant.campaign_name_en = campaign_name_en.strip()
+    if campaign_name_ne is not None:
+        tenant.campaign_name_ne = campaign_name_ne.strip()
+    if municipality_en is not None:
+        tenant.local_level_name_en = municipality_en.strip()
+    if municipality_ne is not None:
+        tenant.local_level_name_ne = municipality_ne.strip()
+    if district_en is not None:
+        tenant.district_en = district_en.strip()
+        tenant.district_ne = district_en.strip()
+    if party_name_optional is not None:
+        tenant.party_name_optional = party_name_optional.strip()
+    if election_date_str is not None:
+        elec_date = date.fromisoformat(election_date_str)
+        tenant.election_date_ad = elec_date
+        tenant.results_date_ad = date.fromordinal(elec_date.toordinal() + 5)
+    if mayor_limit is not None:
+        tenant.mayor_limit = mayor_limit
+    if ward_limit is not None:
+        tenant.ward_limit = ward_limit
+
+    if use_default_sample:
+        tenant.candidate_profile = dict(DEFAULT_CANDIDATE_PROFILE)
+    elif candidate_profile_override is not None:
+        tenant.candidate_profile = candidate_profile_override
+    elif profile_patch:
+        current = dict(tenant.candidate_profile or DEFAULT_CANDIDATE_PROFILE)
+        for key, val in profile_patch.items():
+            if val is not None:
+                current[key] = val
+        tenant.candidate_profile = current
+
+    db.commit()
+    db.refresh(tenant)
+    return {
+        "tenantId": tenant.id,
+        "campaignNameEn": tenant.campaign_name_en,
+        "campaignNameNe": tenant.campaign_name_ne,
+        "localLevelNameEn": tenant.local_level_name_en,
+        "electionDateAd": tenant.election_date_ad.isoformat(),
+        "candidateNameEn": (tenant.candidate_profile or {}).get("candidateNameEn"),
     }
 
 

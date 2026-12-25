@@ -2,7 +2,9 @@
 set -euo pipefail
 
 # NirvachanOps Interactive Ubuntu Server Installer (Ubuntu 22.04 / 24.04 LTS)
-# Sets up PostgreSQL, FastAPI + Uvicorn (systemd), React/Vite build, Nginx, UFW, and Certbot SSL.
+# Supports:
+#   - First-time full system + database + content setup (never asks "content only" on first install)
+#   - Subsequent re-runs: asks whether to update content only OR perform a full re-install
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -47,10 +49,197 @@ prompt_secret() {
   fi
 }
 
+# Collects candidate & manifesto content (default sample, interactive custom, or JSON file)
+# Sets CONTENT_MODE ("default" | "custom" | "json"), PROFILE_JSON_TMP (file path when custom/json)
+collect_content_choices() {
+  local is_content_only="$1"
+  CONTENT_MODE="default"
+  PROFILE_JSON_TMP=""
+
+  echo ""
+  echo "--- Public Website & Campaign Content ---"
+  echo "   [1] Use default sample content (can be replaced later by re-running this script)"
+  echo "   [2] Replace with new custom candidate & manifesto content now"
+  echo "   [3] Load candidate profile & manifesto from a JSON file"
+  local choice
+  choice=$(prompt_default "Choose content option (1, 2, or 3)" "1")
+
+  if [[ "${choice}" == "3" ]]; then
+    local json_path
+    json_path=$(prompt_default "Path to candidate_profile JSON file" "")
+    if [[ -n "${json_path}" && -f "${json_path}" ]]; then
+      CONTENT_MODE="json"
+      PROFILE_JSON_TMP="${json_path}"
+    else
+      echo "WARNING: File '${json_path}' not found; falling back to default sample content."
+      CONTENT_MODE="default"
+    fi
+  elif [[ "${choice}" == "2" ]]; then
+    CONTENT_MODE="custom"
+    echo ""
+    echo "Enter new Public Candidate Website & Manifesto details (press Enter to keep placeholder):"
+    local cand_en cand_ne dep_en dep_ne off_en off_ne tag_en tag_ne bio_en bio_ne
+    cand_en=$(prompt_default "  Mayor / Lead Candidate Name (English)" "Candidate Name")
+    cand_ne=$(prompt_default "  Mayor / Lead Candidate Name (Nepali)" "${cand_en}")
+    dep_en=$(prompt_default "  Deputy Candidate Name (English)" "Deputy Candidate")
+    dep_ne=$(prompt_default "  Deputy Candidate Name (Nepali)" "${dep_en}")
+    off_en=$(prompt_default "  Office / Slate Title (English)" "Mayoral Slate · ${MUNI_EN:-Local Level}")
+    off_ne=$(prompt_default "  Office / Slate Title (Nepali)" "प्रमुख / उपप्रमुख प्यानल · ${MUNI_NE:-स्थानीय तह}")
+    tag_en=$(prompt_default "  Campaign Tagline (English)" "Clean Water, Safe Infrastructure & Transparent Local Governance")
+    tag_ne=$(prompt_default "  Campaign Tagline (Nepali)" "स्वच्छ खानेपानी, सुरक्षित पूर्वाधार र पारदर्शी स्थानीय शासन")
+    bio_en=$(prompt_default "  Short Candidate Bio (English)" "Local civic candidate running with a ward slate focused on transparent municipal services.")
+    bio_ne=$(prompt_default "  Short Candidate Bio (Nepali)" "पारदर्शी स्थानीय सेवा र वडा विकासमा केन्द्रित नागरिक उम्मेदवार।")
+
+    local p1_en p1_ne p1_desc_en p1_desc_ne
+    local p2_en p2_ne p2_desc_en p2_desc_ne
+    local p3_en p3_ne p3_desc_en p3_desc_ne
+    local p4_en p4_ne p4_desc_en p4_desc_ne
+    echo "  Manifesto Commitments (4 pillars):"
+    p1_en=$(prompt_default "    Pillar 1 Title (EN)" "24/7 Equitable Drinking Water")
+    p1_ne=$(prompt_default "    Pillar 1 Title (NE)" "${p1_en}")
+    p1_desc_en=$(prompt_default "    Pillar 1 Summary (EN)" "Upgrade ward water pipelines and publish transparent supply schedules.")
+    p1_desc_ne=$(prompt_default "    Pillar 1 Summary (NE)" "${p1_desc_en}")
+
+    p2_en=$(prompt_default "    Pillar 2 Title (EN)" "Monsoon-Safe Drains & Roads")
+    p2_ne=$(prompt_default "    Pillar 2 Title (NE)" "${p2_en}")
+    p2_desc_en=$(prompt_default "    Pillar 2 Summary (EN)" "Clear storm drains before monsoon and maintain safe ward roads and streetlights.")
+    p2_desc_ne=$(prompt_default "    Pillar 2 Summary (NE)" "${p2_desc_en}")
+
+    p3_en=$(prompt_default "    Pillar 3 Title (EN)" "Segregated Waste & Local Health")
+    p3_ne=$(prompt_default "    Pillar 3 Title (NE)" "${p3_en}")
+    p3_desc_en=$(prompt_default "    Pillar 3 Summary (EN)" "Scheduled ward waste collection and reliable medicine stock at local health posts.")
+    p3_desc_ne=$(prompt_default "    Pillar 3 Summary (NE)" "${p3_desc_en}")
+
+    p4_en=$(prompt_default "    Pillar 4 Title (EN)" "Open Budgets & Public Audits")
+    p4_ne=$(prompt_default "    Pillar 4 Title (NE)" "${p4_en}")
+    p4_desc_en=$(prompt_default "    Pillar 4 Summary (EN)" "Publish ward budgets, campaign ads, and social audit reports online.")
+    p4_desc_ne=$(prompt_default "    Pillar 4 Summary (NE)" "${p4_desc_en}")
+
+    PROFILE_JSON_TMP=$(mktemp /tmp/nirvachanops_profile_XXXXXX.json)
+    python3 - "${PROFILE_JSON_TMP}" \
+      "${cand_en}" "${cand_ne}" "${dep_en}" "${dep_ne}" \
+      "${off_en}" "${off_ne}" "${tag_en}" "${tag_ne}" "${bio_en}" "${bio_ne}" \
+      "${p1_en}" "${p1_ne}" "${p1_desc_en}" "${p1_desc_ne}" \
+      "${p2_en}" "${p2_ne}" "${p2_desc_en}" "${p2_desc_ne}" \
+      "${p3_en}" "${p3_ne}" "${p3_desc_en}" "${p3_desc_ne}" \
+      "${p4_en}" "${p4_ne}" "${p4_desc_en}" "${p4_desc_ne}" <<'PY'
+import json, sys
+out_path = sys.argv[1]
+(
+    cand_en, cand_ne, dep_en, dep_ne,
+    off_en, off_ne, tag_en, tag_ne, bio_en, bio_ne,
+    p1_en, p1_ne, p1_d_en, p1_d_ne,
+    p2_en, p2_ne, p2_d_en, p2_d_ne,
+    p3_en, p3_ne, p3_d_en, p3_d_ne,
+    p4_en, p4_ne, p4_d_en, p4_d_ne,
+) = sys.argv[2:]
+profile = {
+    "candidateNameEn": cand_en,
+    "candidateNameNe": cand_ne,
+    "deputyNameEn": dep_en,
+    "deputyNameNe": dep_ne,
+    "officeEn": off_en,
+    "officeNe": off_ne,
+    "taglineEn": tag_en,
+    "taglineNe": tag_ne,
+    "bioEn": bio_en,
+    "bioNe": bio_ne,
+    "manifestoPillars": [
+        {"id": "P1", "titleEn": p1_en, "titleNe": p1_ne, "descEn": p1_d_en, "descNe": p1_d_ne},
+        {"id": "P2", "titleEn": p2_en, "titleNe": p2_ne, "descEn": p2_d_en, "descNe": p2_d_ne},
+        {"id": "P3", "titleEn": p3_en, "titleNe": p3_ne, "descEn": p3_d_en, "descNe": p3_d_ne},
+        {"id": "P4", "titleEn": p4_en, "titleNe": p4_ne, "descEn": p4_d_en, "descNe": p4_d_ne},
+    ],
+    "slateMembers": [
+        {"ward": "Mayor", "nameEn": cand_en, "nameNe": cand_ne, "roleEn": "Mayor Candidate", "roleNe": "प्रमुख उम्मेदवार"},
+        {"ward": "Deputy Mayor", "nameEn": dep_en, "nameNe": dep_ne, "roleEn": "Deputy Mayor Candidate", "roleNe": "उपप्रमुख उम्मेदवार"},
+    ],
+}
+with open(out_path, "w", encoding="utf-8") as fh:
+    json.dump(profile, fh, ensure_ascii=False, indent=2)
+PY
+    chmod 0644 "${PROFILE_JSON_TMP}"
+  fi
+
+  if [[ "${is_content_only}" == "true" ]]; then
+    CAMP_NAME_EN=$(prompt_default "  Campaign Name (English)" "${MUNI_EN:-Kirtipur Municipality} Campaign")
+    CAMP_NAME_NE=$(prompt_default "  Campaign Name (Nepali)" "${MUNI_NE:-कीर्तिपुर नगरपालिका} अभियान")
+    PARTY_NAME=$(prompt_default "  Party / Alliance Name (optional)" "")
+    MAYOR_LIMIT=$(prompt_default "  Mayor Spend Ceiling (NPR)" "450000")
+    WARD_LIMIT=$(prompt_default "  Ward Chair Spend Ceiling (NPR)" "200000")
+  fi
+}
+
 echo "======================================================================"
 echo "  NirvachanOps — Ubuntu Server Interactive Setup"
 echo "======================================================================"
 echo ""
+
+EXISTING_INSTALL=false
+if [[ -f "${APP_ROOT}/backend/.env" && -x "${APP_ROOT}/backend/.venv/bin/python" ]]; then
+  EXISTING_INSTALL=true
+fi
+
+INSTALL_MODE="full"
+if [[ "${EXISTING_INSTALL}" == "true" ]]; then
+  echo "Existing NirvachanOps installation detected at ${APP_ROOT}."
+  echo "  [1] Setup / update content only (candidate profile, manifesto, campaign title & limits) [Recommended]"
+  echo "  [2] Full system & database setup / re-installation"
+  MODE_CHOICE=$(prompt_default "Choose mode (1 or 2)" "1")
+  if [[ "${MODE_CHOICE}" == "1" ]]; then
+    INSTALL_MODE="content_only"
+  fi
+else
+  echo "First-time installation detected."
+  echo "TIP: You can complete system setup first (even with default sample content) and"
+  echo "     re-run 'sudo bash deploy/setup_ubuntu.sh' later to update content only."
+  echo ""
+fi
+
+if [[ "${INSTALL_MODE}" == "content_only" ]]; then
+  MUNI_EN=$(prompt_default "Municipality / Local Level Name (English)" "Kirtipur Municipality")
+  MUNI_NE=$(prompt_default "Municipality / Local Level Name (Nepali)" "कीर्तिपुर नगरपालिका")
+  DISTRICT_EN=$(prompt_default "District (English)" "Kathmandu")
+  ELECTION_DATE=$(prompt_default "Election Date (YYYY-MM-DD AD)" "2027-04-28")
+  collect_content_choices "true"
+
+  echo ""
+  echo ">>> Updating campaign & public website content..."
+  cd "${APP_ROOT}/backend"
+  CLI_ARGS=(
+    update-content
+    --campaign-name-en "${CAMP_NAME_EN}"
+    --campaign-name-ne "${CAMP_NAME_NE}"
+    --municipality-en "${MUNI_EN}"
+    --municipality-ne "${MUNI_NE}"
+    --district-en "${DISTRICT_EN}"
+    --party-name "${PARTY_NAME}"
+    --election-date "${ELECTION_DATE}"
+    --mayor-limit "${MAYOR_LIMIT}"
+    --ward-limit "${WARD_LIMIT}"
+  )
+  if [[ "${CONTENT_MODE}" == "default" ]]; then
+    CLI_ARGS+=(--use-default-sample)
+  elif [[ -n "${PROFILE_JSON_TMP}" ]]; then
+    CLI_ARGS+=(--profile-json "${PROFILE_JSON_TMP}")
+  fi
+
+  UPDATE_RESULT=$(sudo -u nirvachan "${APP_ROOT}/backend/.venv/bin/python" -m app.cli "${CLI_ARGS[@]}")
+  if [[ "${CONTENT_MODE}" == "custom" && -n "${PROFILE_JSON_TMP}" ]]; then
+    rm -f "${PROFILE_JSON_TMP}"
+  fi
+
+  echo ""
+  echo "======================================================================"
+  echo "  NirvachanOps Content Update Complete"
+  echo "======================================================================"
+  echo "${UPDATE_RESULT}"
+  echo "Health Check: $(curl -fsS http://127.0.0.1:8000/api/v1/health || echo 'FAILED')"
+  echo "======================================================================"
+  exit 0
+fi
+
+# --- Full First-Time / Re-Install Flow ---
 
 # 1. Hosting topology
 echo "1) Hosting topology:"
@@ -62,7 +251,7 @@ if [[ "${TOPOLOGY}" != "A" && "${TOPOLOGY}" != "B" ]]; then
   TOPOLOGY="A"
 fi
 
-# 2. Frontend domain
+# 2. Frontend & API domain
 if [[ "${TOPOLOGY}" == "A" ]]; then
   FRONTEND_DOMAIN=$(prompt_default "2) Frontend domain name" "app.kirtipur2084.org.np")
   DEFAULT_API_DOMAIN="api.${FRONTEND_DOMAIN#app.}"
@@ -103,9 +292,15 @@ ADMIN_PASS=$(prompt_secret "   Initial Campaign Admin password (Enter to auto-ge
 ADMIN_NAME=$(prompt_default "   Initial Campaign Admin display name" "Campaign Admin")
 MUNI_EN=$(prompt_default "   Municipality / Local Level Name (English)" "Kirtipur Municipality")
 MUNI_NE=$(prompt_default "   Municipality / Local Level Name (Nepali)" "कीर्तिपुर नगरपालिका")
+CAMP_NAME_EN=$(prompt_default "   Campaign Name (English)" "${MUNI_EN} Campaign")
+CAMP_NAME_NE=$(prompt_default "   Campaign Name (Nepali)" "${MUNI_NE} अभियान")
+PARTY_NAME=$(prompt_default "   Party / Alliance Name (optional)" "")
 DISTRICT_EN=$(prompt_default "   District (English)" "Kathmandu")
 ELECTION_DATE=$(prompt_default "   Election Date (YYYY-MM-DD AD)" "2027-04-28")
 NUM_WARDS=$(prompt_default "   Number of wards to pre-create" "6")
+
+# Content choice (default sample vs new custom content)
+collect_content_choices "false"
 
 # 8. Production safety toggles
 DEMO_AUTH=$(prompt_default "8) Enable Demo Quick-Login & Simulated Clock? (false recommended for production)" "false")
@@ -217,15 +412,28 @@ echo ">>> Running Alembic migrations and seeding initial admin..."
 cd "${APP_ROOT}/backend"
 sudo -u nirvachan "${APP_ROOT}/backend/.venv/bin/alembic" upgrade head
 
-SEED_OUTPUT=$(sudo -u nirvachan "${APP_ROOT}/backend/.venv/bin/python" -m app.cli seed-initial \
-  --email "${ADMIN_EMAIL}" \
-  --password "${ADMIN_PASS}" \
-  --admin-name "${ADMIN_NAME}" \
-  --municipality-en "${MUNI_EN}" \
-  --municipality-ne "${MUNI_NE}" \
-  --district-en "${DISTRICT_EN}" \
-  --election-date "${ELECTION_DATE}" \
-  --wards "${NUM_WARDS}")
+SEED_ARGS=(
+  seed-initial
+  --email "${ADMIN_EMAIL}"
+  --password "${ADMIN_PASS}"
+  --admin-name "${ADMIN_NAME}"
+  --municipality-en "${MUNI_EN}"
+  --municipality-ne "${MUNI_NE}"
+  --campaign-name-en "${CAMP_NAME_EN}"
+  --campaign-name-ne "${CAMP_NAME_NE}"
+  --party-name "${PARTY_NAME}"
+  --district-en "${DISTRICT_EN}"
+  --election-date "${ELECTION_DATE}"
+  --wards "${NUM_WARDS}"
+)
+if [[ -n "${PROFILE_JSON_TMP}" ]]; then
+  SEED_ARGS+=(--profile-json "${PROFILE_JSON_TMP}")
+fi
+
+SEED_OUTPUT=$(sudo -u nirvachan "${APP_ROOT}/backend/.venv/bin/python" -m app.cli "${SEED_ARGS[@]}")
+if [[ "${CONTENT_MODE}" == "custom" && -n "${PROFILE_JSON_TMP}" ]]; then
+  rm -f "${PROFILE_JSON_TMP}"
+fi
 
 echo ">>> Building frontend production bundle..."
 cat > "${APP_ROOT}/frontend/.env.production" <<EOF
@@ -353,9 +561,14 @@ echo "API Service : $(systemctl is-active nirvachanops-api)"
 echo "Nginx       : $(systemctl is-active nginx)"
 echo "Backup Timer: $(systemctl is-active nirvachanops-jobs.timer)"
 echo "SSL Status  : ${CERTBOT_STATUS}"
+echo "Content Mode: ${CONTENT_MODE}"
 echo ""
 echo "Initial Admin Seed Info (save the TOTP secret in your authenticator app!):"
 echo "${SEED_OUTPUT}"
+echo ""
+echo "NOTE: You can re-run 'sudo bash deploy/setup_ubuntu.sh' anytime later and"
+echo "      choose [1] Content only to update candidate profile, manifesto, or"
+echo "      campaign title without reinstalling the system."
 echo ""
 if [[ "${CERTBOT_STATUS}" == Deferred* ]]; then
   echo "NEXT STEP (after pointing DNS A records to this server IP):"
