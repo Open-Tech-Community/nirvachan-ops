@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { MapPin, Users, Printer } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
+import MapLibreWardMap from './MapLibreWardMap';
 
 const RATING_COLORS = {
   contested: { fill: '#f7d4d7', stroke: '#9e1b24', badge: 'bg-[#fdf2f2] text-[#82141c]' },
@@ -23,12 +24,20 @@ export default function WardMapScreen() {
     activeRole.wardRestricted ? activeRole.assignedWardId : 'ALL'
   );
   const [ratingFilter, setRatingFilter] = useState('ALL');
-  const [viewType, setViewType] = useState('map'); // 'map' | 'walksheet'
+  const [viewType, setViewType] = useState('map'); // 'map' | 'schematic' | 'walksheet'
   const [mapMode, setMapMode] = useState('rating');
   const [selectedToleId, setSelectedToleId] = useState('T301');
 
   const [turfNameInput, setTurfNameInput] = useState('');
   const [turfSizeInput, setTurfSizeInput] = useState('18');
+
+  const visiblePollingStations = useMemo(() => {
+    return state.pollingStations.filter((ps) => {
+      if (activeRole.wardRestricted && ps.wardId !== activeRole.assignedWardId) return false;
+      if (wardFilter !== 'ALL' && ps.wardId !== wardFilter) return false;
+      return true;
+    });
+  }, [state.pollingStations, wardFilter, activeRole]);
 
   const filteredToles = useMemo(() => {
     return state.toles.filter((tl) => {
@@ -68,7 +77,16 @@ export default function WardMapScreen() {
               viewType === 'map' ? 'bg-white text-[#111315] shadow-2xs' : 'text-[#5b6168]'
             }`}
           >
-            Ward Map
+            OSM Vector Map
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewType('schematic')}
+            className={`px-3 py-1.5 rounded text-xs font-semibold cursor-pointer ${
+              viewType === 'schematic' ? 'bg-white text-[#111315] shadow-2xs' : 'text-[#5b6168]'
+            }`}
+          >
+            Schematic SVG
           </button>
           <button
             type="button"
@@ -109,7 +127,7 @@ export default function WardMapScreen() {
             <option value="weak">{t.ratings.weak}</option>
           </select>
 
-          {viewType === 'map' ? (
+          {viewType !== 'walksheet' ? (
             <div className="inline-flex rounded border border-[#d4d2c9] overflow-hidden text-xs font-medium">
               <button
                 type="button"
@@ -192,52 +210,66 @@ export default function WardMapScreen() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-8 bg-white border border-[#e5e3dc] rounded-lg p-4">
-            <div className="relative bg-[#faf9f5] rounded border border-[#e5e3dc] overflow-hidden">
-              <svg viewBox="0 0 800 500" className="w-full h-auto block select-none">
-                <defs>
-                  <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#ebe9e2" strokeWidth="0.6" />
-                  </pattern>
-                </defs>
-                <rect width="800" height="500" fill="url(#grid)" />
-                <path d="M 20 475 Q 240 440 460 470 T 790 430" fill="none" stroke="#bfd3e6" strokeWidth="7" opacity="0.65" />
-                <text x="640" y="482" fontSize="10" fill="#476685" fontWeight="600">
-                  Bagmati / Taudaha Corridor
-                </text>
+            {viewType === 'map' ? (
+              <MapLibreWardMap
+                toles={state.toles}
+                filteredToles={filteredToles}
+                pollingStations={visiblePollingStations}
+                selectedToleId={selectedTole?.id}
+                mapMode={mapMode}
+                lang={lang}
+                ratingsDict={t.ratings}
+                ratingColors={RATING_COLORS}
+                getCoverageFill={getCoverageFill}
+                offlineMode={state.offlineMode}
+                wardFilterKey={`${wardFilter}:${activeRole.wardRestricted ? activeRole.assignedWardId : ''}`}
+                onSelectTole={handleSelectTole}
+              />
+            ) : (
+              <div className="relative bg-[#faf9f5] rounded border border-[#e5e3dc] overflow-hidden">
+                <svg viewBox="0 0 800 500" className="w-full h-auto block select-none">
+                  <defs>
+                    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#ebe9e2" strokeWidth="0.6" />
+                    </pattern>
+                  </defs>
+                  <rect width="800" height="500" fill="url(#grid)" />
+                  <path d="M 20 475 Q 240 440 460 470 T 790 430" fill="none" stroke="#bfd3e6" strokeWidth="7" opacity="0.65" />
+                  <text x="640" y="482" fontSize="10" fill="#476685" fontWeight="600">
+                    Bagmati / Taudaha Corridor
+                  </text>
 
-                {state.toles.map((tl) => {
-                  const isVisible = filteredToles.some((f) => f.id === tl.id);
-                  const covPct = tl.householdsEst > 0 ? Math.round((tl.met / tl.householdsEst) * 100) : 0;
-                  const isSelected = selectedTole?.id === tl.id;
-                  const fillColor = mapMode === 'rating' ? RATING_COLORS[tl.rating].fill : getCoverageFill(covPct);
-                  const strokeColor = isSelected ? '#111315' : mapMode === 'rating' ? RATING_COLORS[tl.rating].stroke : '#6e747c';
+                  {state.toles.map((tl) => {
+                    const isVisible = filteredToles.some((f) => f.id === tl.id);
+                    const covPct = tl.householdsEst > 0 ? Math.round((tl.met / tl.householdsEst) * 100) : 0;
+                    const isSelected = selectedTole?.id === tl.id;
+                    const fillColor = mapMode === 'rating' ? RATING_COLORS[tl.rating].fill : getCoverageFill(covPct);
+                    const strokeColor = isSelected ? '#111315' : mapMode === 'rating' ? RATING_COLORS[tl.rating].stroke : '#6e747c';
 
-                  return (
-                    <g
-                      key={tl.id}
-                      onClick={() => isVisible && handleSelectTole(tl)}
-                      className={isVisible ? 'cursor-pointer' : 'opacity-25 pointer-events-none'}
-                    >
-                      <polygon
-                        points={tl.polygon}
-                        fill={fillColor}
-                        stroke={strokeColor}
-                        strokeWidth={isSelected ? 3 : 1.2}
-                        opacity={isVisible ? 0.94 : 0.3}
-                      />
-                      <text x={tl.cx} y={tl.cy - 6} textAnchor="middle" fontSize="11" fontWeight="600" fill="#111315">
-                        {tl.wardId} · {lang === 'ne' ? tl.nameNe : tl.nameEn}
-                      </text>
-                      <text x={tl.cx} y={tl.cy + 10} textAnchor="middle" fontSize="10" fontWeight="500" fill="#3a3f45">
-                        {covPct}% · {t.ratings[tl.rating]}
-                      </text>
-                    </g>
-                  );
-                })}
+                    return (
+                      <g
+                        key={tl.id}
+                        onClick={() => isVisible && handleSelectTole(tl)}
+                        className={isVisible ? 'cursor-pointer' : 'opacity-25 pointer-events-none'}
+                      >
+                        <polygon
+                          points={tl.polygon}
+                          fill={fillColor}
+                          stroke={strokeColor}
+                          strokeWidth={isSelected ? 3 : 1.2}
+                          opacity={isVisible ? 0.94 : 0.3}
+                        />
+                        <text x={tl.cx} y={tl.cy - 6} textAnchor="middle" fontSize="11" fontWeight="600" fill="#111315">
+                          {tl.wardId} · {lang === 'ne' ? tl.nameNe : tl.nameEn}
+                        </text>
+                        <text x={tl.cx} y={tl.cy + 10} textAnchor="middle" fontSize="10" fontWeight="500" fill="#3a3f45">
+                          {covPct}% · {t.ratings[tl.rating]}
+                        </text>
+                      </g>
+                    );
+                  })}
 
-                {state.pollingStations
-                  .filter((ps) => !activeRole.wardRestricted || ps.wardId === activeRole.assignedWardId)
-                  .map((ps) => (
+                  {visiblePollingStations.map((ps) => (
                     <g key={ps.id}>
                       <circle cx={ps.x} cy={ps.y} r="7" fill="#19232f" stroke="#ffffff" strokeWidth="1.8" />
                       <text x={ps.x} y={ps.y + 3} textAnchor="middle" fontSize="8" fill="#ffffff" fontWeight="700">
@@ -245,8 +277,9 @@ export default function WardMapScreen() {
                       </text>
                     </g>
                   ))}
-              </svg>
-            </div>
+                </svg>
+              </div>
+            )}
           </div>
 
           {selectedTole && (
@@ -262,6 +295,11 @@ export default function WardMapScreen() {
                   <p className="text-xs text-[#666b70]">
                     Updated by {selectedTole.ratedBy} ({selectedTole.ratedDate})
                   </p>
+                  {Array.isArray(selectedTole.geoCenter) && (
+                    <p className="text-[11px] font-mono text-[#666b70] mt-0.5">
+                      {selectedTole.geoCenter[1].toFixed(4)}° N, {selectedTole.geoCenter[0].toFixed(4)}° E
+                    </p>
+                  )}
                 </div>
                 <span className={`px-2 py-0.5 rounded text-xs font-semibold ${RATING_COLORS[selectedTole.rating].badge}`}>
                   {t.ratings[selectedTole.rating]}

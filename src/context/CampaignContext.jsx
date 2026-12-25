@@ -21,6 +21,8 @@ import {
   PLATFORM_PLANS,
   INITIAL_PLATFORM_TENANTS,
   INITIAL_PLATFORM_INVOICES,
+  buildGeoPolygonRing,
+  KIRTIPUR_MAP_CENTER,
 } from '../data/demoData';
 import { TRANSLATIONS } from '../i18n/translations';
 
@@ -187,6 +189,27 @@ export function CampaignProvider({ children }) {
         const parsed = JSON.parse(saved);
         // Never restore last visited navigation route from localStorage
         const { portalView: _pv, activeTab: _at, platformSubTab: _pst, ...persistedData } = parsed;
+        if (Array.isArray(persistedData.toles)) {
+          const initialToleById = new Map(INITIAL_TOLES.map((tl) => [tl.id, tl]));
+          persistedData.toles = persistedData.toles.map((tl, idx) => {
+            if (tl.geoPolygon && tl.geoCenter) return tl;
+            const fallback = initialToleById.get(tl.id);
+            if (fallback) {
+              return { ...tl, geoCenter: fallback.geoCenter, geoPolygon: fallback.geoPolygon };
+            }
+            const lng = Number((KIRTIPUR_MAP_CENTER[0] + ((idx % 4) - 1.5) * 0.0045).toFixed(5));
+            const lat = Number((KIRTIPUR_MAP_CENTER[1] + (Math.floor(idx / 4) - 1) * 0.004).toFixed(5));
+            return { ...tl, geoCenter: [lng, lat], geoPolygon: buildGeoPolygonRing(lng, lat) };
+          });
+        }
+        if (Array.isArray(persistedData.pollingStations)) {
+          const initialPsById = new Map(INITIAL_POLLING_STATIONS.map((ps) => [ps.id, ps]));
+          persistedData.pollingStations = persistedData.pollingStations.map((ps) => {
+            if (typeof ps.lng === 'number' && typeof ps.lat === 'number') return ps;
+            const fallback = initialPsById.get(ps.id);
+            return fallback ? { ...ps, lng: fallback.lng, lat: fallback.lat } : ps;
+          });
+        }
         base = { ...base, ...persistedData };
       }
     } catch {
@@ -900,13 +923,31 @@ export function CampaignProvider({ children }) {
     notify('Campaign configuration saved.', 'success');
   };
 
-  const addWardOrTole = ({ wardId, nameEn, nameNe, householdsEst }) => {
+  const addWardOrTole = ({ wardId, nameEn, nameNe, householdsEst, lng, lat }) => {
     setState((prev) => {
       const idx = prev.toles.length;
       const col = idx % 3;
       const row = Math.floor(idx / 3) % 3;
       const x = 60 + col * 240;
       const y = 60 + row * 130;
+
+      const wardToles = prev.toles.filter((tl) => tl.wardId === wardId && Array.isArray(tl.geoCenter));
+      const baseLng =
+        Number.isFinite(Number(lng)) && String(lng).trim() !== ''
+          ? Number(lng)
+          : wardToles.length > 0
+            ? wardToles[0].geoCenter[0] + (wardToles.length % 3) * 0.0036 - 0.0018
+            : KIRTIPUR_MAP_CENTER[0] + ((idx % 3) - 1) * 0.004;
+      const baseLat =
+        Number.isFinite(Number(lat)) && String(lat).trim() !== ''
+          ? Number(lat)
+          : wardToles.length > 0
+            ? wardToles[0].geoCenter[1] + (Math.floor(wardToles.length / 3) + 1) * 0.0032
+            : KIRTIPUR_MAP_CENTER[1] + (row - 1) * 0.0035;
+
+      const centerLng = Number(baseLng.toFixed(5));
+      const centerLat = Number(baseLat.toFixed(5));
+
       const newTole = {
         id: `T${idx + 701}`,
         wardId,
@@ -924,6 +965,8 @@ export function CampaignProvider({ children }) {
         polygon: `${x},${y} ${x + 110},${y} ${x + 110},${y + 80} ${x},${y + 80}`,
         cx: x + 55,
         cy: y + 40,
+        geoCenter: [centerLng, centerLat],
+        geoPolygon: buildGeoPolygonRing(centerLng, centerLat),
       };
       return {
         ...prev,

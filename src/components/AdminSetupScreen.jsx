@@ -25,6 +25,8 @@ export default function AdminSetupScreen() {
   const [newToleWard, setNewToleWard] = useState('W1');
   const [newToleName, setNewToleName] = useState('');
   const [newToleHH, setNewToleHH] = useState('160');
+  const [newToleLat, setNewToleLat] = useState('');
+  const [newToleLng, setNewToleLng] = useState('');
 
   const [volName, setVolName] = useState('');
   const [volPhone, setVolPhone] = useState('');
@@ -54,8 +56,16 @@ export default function AdminSetupScreen() {
   const handleAddTole = (e) => {
     e.preventDefault();
     if (!newToleName.trim()) return;
-    addWardOrTole({ wardId: newToleWard, nameEn: newToleName.trim(), householdsEst: Number(newToleHH) });
+    addWardOrTole({
+      wardId: newToleWard,
+      nameEn: newToleName.trim(),
+      householdsEst: Number(newToleHH),
+      lat: newToleLat.trim() || undefined,
+      lng: newToleLng.trim() || undefined,
+    });
     setNewToleName('');
+    setNewToleLat('');
+    setNewToleLng('');
   };
 
   const handleAddVolunteer = (e) => {
@@ -118,6 +128,10 @@ export default function AdminSetupScreen() {
               </select>
               <input type="text" required placeholder="Tole Name" value={newToleName} onChange={(e) => setNewToleName(e.target.value)} className="px-2.5 py-1.5 border border-[#d4d2c9] rounded" />
               <input type="number" min="10" placeholder="Est. HH" value={newToleHH} onChange={(e) => setNewToleHH(e.target.value)} className="px-2.5 py-1.5 border border-[#d4d2c9] rounded font-mono" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input type="number" step="0.0001" placeholder="Lat (optional, e.g. 27.674)" value={newToleLat} onChange={(e) => setNewToleLat(e.target.value)} className="px-2.5 py-1.5 border border-[#d4d2c9] rounded font-mono" />
+              <input type="number" step="0.0001" placeholder="Lng (optional, e.g. 85.276)" value={newToleLng} onChange={(e) => setNewToleLng(e.target.value)} className="px-2.5 py-1.5 border border-[#d4d2c9] rounded font-mono" />
             </div>
             <button type="submit" className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-[#d4d2c9] bg-[#faf9f5] font-semibold cursor-pointer">
               <Plus className="w-3.5 h-3.5" /> Add Tole
