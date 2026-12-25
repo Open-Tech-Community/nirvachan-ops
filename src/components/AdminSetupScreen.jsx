@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { UserX, UserCheck, Trash2, DatabaseBackup, Plus } from 'lucide-react';
+import { UserX, UserCheck, Trash2, DatabaseBackup, Plus, Upload } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 import { LEVEL_LIMIT_PRESETS } from '../data/demoData';
 
@@ -8,6 +8,8 @@ export default function AdminSetupScreen() {
     state,
     updateCampaignConfig,
     addWardOrTole,
+    importVoterRollCsv,
+    importGeoJsonToles,
     addVolunteer,
     toggleVolunteerStatus,
     executePostResultsErasure,
@@ -27,6 +29,7 @@ export default function AdminSetupScreen() {
   const [newToleHH, setNewToleHH] = useState('160');
   const [newToleLat, setNewToleLat] = useState('');
   const [newToleLng, setNewToleLng] = useState('');
+  const [replaceGeoJson, setReplaceGeoJson] = useState(false);
 
   const [volName, setVolName] = useState('');
   const [volPhone, setVolPhone] = useState('');
@@ -66,6 +69,22 @@ export default function AdminSetupScreen() {
     setNewToleName('');
     setNewToleLat('');
     setNewToleLng('');
+  };
+
+  const handleVoterCsvUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    importVoterRollCsv(text);
+    e.target.value = '';
+  };
+
+  const handleGeoJsonUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    importGeoJsonToles(text, { replaceExisting: replaceGeoJson });
+    e.target.value = '';
   };
 
   const handleAddVolunteer = (e) => {
@@ -137,6 +156,42 @@ export default function AdminSetupScreen() {
               <Plus className="w-3.5 h-3.5" /> Add Tole
             </button>
           </form>
+
+          <div className="pt-3 border-t border-[#eceae3] space-y-2.5 text-xs">
+            <p className="font-semibold text-[#111315]">Bulk Import (GeoJSON Boundaries & Voter Roll CSV)</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="p-2.5 rounded bg-[#faf9f5] border border-[#e5e3dc] space-y-1.5">
+                <p className="font-medium text-[#181a1c]">Import GeoJSON Toles</p>
+                <p className="text-[11px] text-[#666b70]">
+                  Polygon FeatureCollection (<code className="font-mono">nameEn, wardId, householdsEst</code>)
+                </p>
+                <label className="flex items-center gap-1.5 text-[11px] text-[#4a4f55] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={replaceGeoJson}
+                    onChange={(e) => setReplaceGeoJson(e.target.checked)}
+                    className="rounded"
+                  />
+                  Replace existing map toles
+                </label>
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[#d4d2c9] bg-white hover:bg-[#f4f3ef] font-semibold cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" /> Upload .geojson
+                  <input type="file" accept=".geojson,.json,application/geo+json,application/json" onChange={handleGeoJsonUpload} className="hidden" />
+                </label>
+              </div>
+
+              <div className="p-2.5 rounded bg-[#faf9f5] border border-[#e5e3dc] space-y-1.5">
+                <p className="font-medium text-[#181a1c]">Import Voter Roll CSV</p>
+                <p className="text-[11px] text-[#666b70]">
+                  Only <code className="font-mono">name, voterNumber, wardId, pollingStationId</code> kept; PII columns stripped.
+                </p>
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[#d4d2c9] bg-white hover:bg-[#f4f3ef] font-semibold cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" /> Upload .csv
+                  <input type="file" accept=".csv,text/csv" onChange={handleVoterCsvUpload} className="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-4">

@@ -45,14 +45,14 @@ This project is released openly as a small contribution toward closing the **qua
 | `/` / `/login` | Private Campaign Sign In | Public entry for staff login & 1-click demo accounts |
 | `/public` | Public Candidate Website | Open to voters (manifesto, live ground issues, events, ad/spend disclosures, issue form) |
 | `/app/overview` | Today's Briefing | Authenticated staff (days to polling, coverage, spend, priority toles, 2022/2084 targets) |
-| `/app/map` | Ward & Walk Sheets | Interactive MapLibre GL JS + OpenStreetMap vector map (`OpenFreeMap`), offline GeoJSON & schematic SVG fallback, printable walk sheet table, ratings, ≤25 turf team assignments |
+| `/app/map` | Ward & Walk Sheets | Interactive MapLibre GL JS + OpenStreetMap vector map (`OpenFreeMap`), ground issue & event overlays, offline GeoJSON & schematic SVG fallback, printable walk sheet table, ratings, ≤25 turf team assignments |
 | `/app/field` | Field Log & Sync | Household visit capture, offline queue simulation, hourly chart, sync rejections |
 | `/app/voters` | Voter Station Finder | Instant Nepali/English search by Name, Voter Number, and Polling Station only |
 | `/app/issues` | Ground Issues Desk | Master-detail case resolution workflow + Nepali consent-gated resident callbacks |
 | `/app/finance` | Finance & Ads | Income/expense ledger, 80% ceiling alerts, >NPR 25,000 cash alerts, paid online ads, CSV export |
 | `/app/events` | Events & Notices | Campaign-window-locked event scheduler & volunteer-only notices |
 | `/app/polling` | Polling Day Desk | Station turnout, 7-position ballot tallies, and outside-station incident tracking |
-| `/app/admin` | Campaign Setup & Team | Self-service local-level setup, volunteer onboarding/remote sign-out, 30-day erasure, audit log |
+| `/app/admin` | Campaign Setup & Team | Self-service local-level setup, GeoJSON boundary & privacy-stripped voter CSV imports, volunteer onboarding/remote sign-out, 30-day erasure, audit log |
 | `/platform/` | Platform Operator Panel | **Locked** (`PLATFORM_CONSOLE_ENABLED = false` in `src/context/CampaignContext.jsx`) for operator-only enablement later |
 
 ### Demo Credentials
@@ -88,6 +88,12 @@ On the sign-in page, click **Enter as Demo Campaign Admin** or sign in with:
 ```bash
 npm install
 npm run dev
+```
+
+Run the unit test suite (campaign-window compliance, Bikram Sambat helpers, GeoJSON & privacy-stripped CSV importers):
+
+```bash
+npm test
 ```
 
 Open the local URL printed by Vite (typically `http://localhost:5173`).
@@ -126,7 +132,10 @@ This repository includes [`.github/workflows/deploy-pages.yml`](./.github/workfl
     ├── context/CampaignContext.jsx     # State, localStorage persistence, BASE_URL routing & rules
     ├── data/demoData.js                # Demo Kirtipur wards, GeoJSON toles, stations, voters, finance & accounts
     ├── i18n/translations.js            # English & Nepali UI dictionary
-    ├── utils/bsDate.js                 # Bikram Sambat (2083/2084) & NPR formatters
+    ├── utils/
+    │   ├── bsDate.js                 # Bikram Sambat (2083/2084) & NPR formatters
+    │   ├── importers.js              # Sanitized voter CSV & GeoJSON tole parsers
+    │   └── __tests__/                # Vitest unit tests for compliance & importers
     └── components/
         ├── Layout.jsx                  # Authenticated sidebar shell & role/clock simulators
         ├── LoginScreen.jsx             # Private login & 1-click demo access

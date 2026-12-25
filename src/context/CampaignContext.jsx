@@ -25,6 +25,7 @@ import {
   KIRTIPUR_MAP_CENTER,
 } from '../data/demoData';
 import { TRANSLATIONS } from '../i18n/translations';
+import { parseSanitizedVoterCsv, parseGeoJsonToles } from '../utils/importers';
 
 const STORAGE_KEY = 'nirvachan_ops_demo_v4';
 
@@ -977,6 +978,71 @@ export function CampaignProvider({ children }) {
     notify(`New tole "${nameEn}" added to campaign map.`, 'success');
   };
 
+  const importVoterRollCsv = (csvText) => {
+    const res = parseSanitizedVoterCsv(csvText, state.wards, state.pollingStations);
+    if (!res.ok) {
+      notify(res.reason, 'error');
+      return res;
+    }
+
+    let addedCount = 0;
+    setState((prev) => {
+      const existingNumbers = new Set(prev.voters.map((v) => String(v.voterNumber).trim()));
+      const uniqueNew = res.voters.filter((v) => !existingNumbers.has(v.voterNumber));
+      addedCount = uniqueNew.length;
+      const strippedInfo =
+        res.strippedColumns.length > 0
+          ? ` (stripped disallowed columns: ${res.strippedColumns.join(', ')})`
+          : '';
+      return {
+        ...prev,
+        voters: [...prev.voters, ...uniqueNew],
+        auditLogs: appendAudit(
+          prev.auditLogs,
+          'IMPORT_VOTER_ROLL',
+          `Imported ${uniqueNew.length} sanitized voters${strippedInfo}`
+        ),
+      };
+    });
+
+    const strippedMsg =
+      res.strippedColumns.length > 0
+        ? ` Stripped PII columns: ${res.strippedColumns.join(', ')}.`
+        : '';
+    notify(
+      `Imported ${addedCount} voter record(s) into station finder.${strippedMsg}`,
+      res.strippedColumns.length > 0 ? 'warning' : 'success'
+    );
+    return { ...res, addedCount };
+  };
+
+  const importGeoJsonToles = (rawGeoJson, { replaceExisting = false } = {}) => {
+    const res = parseGeoJsonToles(rawGeoJson, state.wards, {
+      ratedDate: activeClock.dateAd,
+      ratedBy: activeRole.nameEn,
+      existingCount: replaceExisting ? 0 : state.toles.length,
+    });
+    if (!res.ok) {
+      notify(res.reason, 'error');
+      return res;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      toles: replaceExisting ? res.toles : [...prev.toles, ...res.toles],
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        'IMPORT_GEOJSON_TOLES',
+        `${replaceExisting ? 'Replaced with' : 'Added'} ${res.toles.length} GeoJSON tole(s)`
+      ),
+    }));
+    notify(
+      `${replaceExisting ? 'Replaced map with' : 'Imported'} ${res.toles.length} GeoJSON tole boundary(ies).`,
+      'success'
+    );
+    return res;
+  };
+
   // F11: Update 2084 vote target
   const updateWardTarget = (wardId, target2084Votes) => {
     setState((prev) => ({
@@ -1396,6 +1462,8 @@ export function CampaignProvider({ children }) {
         updateIncidentStatus,
         updateCampaignConfig,
         addWardOrTole,
+        importVoterRollCsv,
+        importGeoJsonToles,
         updateWardTarget,
         triggerManualBackup,
       }}

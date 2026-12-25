@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, lazy, Suspense } from 'react';
 import { MapPin, Users, Printer } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
-import MapLibreWardMap from './MapLibreWardMap';
+
+const MapLibreWardMap = lazy(() => import('./MapLibreWardMap'));
 
 const RATING_COLORS = {
   contested: { fill: '#f7d4d7', stroke: '#9e1b24', badge: 'bg-[#fdf2f2] text-[#82141c]' },
@@ -38,6 +39,22 @@ export default function WardMapScreen() {
       return true;
     });
   }, [state.pollingStations, wardFilter, activeRole]);
+
+  const visibleIssues = useMemo(() => {
+    return state.issues.filter((iss) => {
+      if (activeRole.wardRestricted && iss.wardId !== activeRole.assignedWardId) return false;
+      if (wardFilter !== 'ALL' && iss.wardId !== wardFilter) return false;
+      return true;
+    });
+  }, [state.issues, wardFilter, activeRole]);
+
+  const visibleEvents = useMemo(() => {
+    return state.events.filter((ev) => {
+      if (activeRole.wardRestricted && ev.wardId !== activeRole.assignedWardId) return false;
+      if (wardFilter !== 'ALL' && ev.wardId !== wardFilter) return false;
+      return true;
+    });
+  }, [state.events, wardFilter, activeRole]);
 
   const filteredToles = useMemo(() => {
     return state.toles.filter((tl) => {
@@ -211,20 +228,30 @@ export default function WardMapScreen() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-8 bg-white border border-[#e5e3dc] rounded-lg p-4">
             {viewType === 'map' ? (
-              <MapLibreWardMap
-                toles={state.toles}
-                filteredToles={filteredToles}
-                pollingStations={visiblePollingStations}
-                selectedToleId={selectedTole?.id}
-                mapMode={mapMode}
-                lang={lang}
-                ratingsDict={t.ratings}
-                ratingColors={RATING_COLORS}
-                getCoverageFill={getCoverageFill}
-                offlineMode={state.offlineMode}
-                wardFilterKey={`${wardFilter}:${activeRole.wardRestricted ? activeRole.assignedWardId : ''}`}
-                onSelectTole={handleSelectTole}
-              />
+              <Suspense
+                fallback={
+                  <div className="h-[500px] flex items-center justify-center bg-[#faf9f5] border border-[#e5e3dc] rounded text-xs text-[#666b70]">
+                    Loading OpenStreetMap vector map…
+                  </div>
+                }
+              >
+                <MapLibreWardMap
+                  toles={state.toles}
+                  filteredToles={filteredToles}
+                  pollingStations={visiblePollingStations}
+                  issues={visibleIssues}
+                  events={visibleEvents}
+                  selectedToleId={selectedTole?.id}
+                  mapMode={mapMode}
+                  lang={lang}
+                  ratingsDict={t.ratings}
+                  ratingColors={RATING_COLORS}
+                  getCoverageFill={getCoverageFill}
+                  offlineMode={state.offlineMode}
+                  wardFilterKey={`${wardFilter}:${activeRole.wardRestricted ? activeRole.assignedWardId : ''}`}
+                  onSelectTole={handleSelectTole}
+                />
+              </Suspense>
             ) : (
               <div className="relative bg-[#faf9f5] rounded border border-[#e5e3dc] overflow-hidden">
                 <svg viewBox="0 0 800 500" className="w-full h-auto block select-none">

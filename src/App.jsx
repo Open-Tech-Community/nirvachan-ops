@@ -1,12 +1,10 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { CampaignProvider, useCampaign, PLATFORM_CONSOLE_ENABLED } from './context/CampaignContext';
 import Layout from './components/Layout';
 import LoginScreen from './components/LoginScreen';
 import PublicCandidateSite from './components/PublicCandidateSite';
-import PlatformAdminScreen from './components/PlatformAdminScreen';
 import PlatformLockedScreen from './components/PlatformLockedScreen';
 import OverviewScreen from './components/OverviewScreen';
-import WardMapScreen from './components/WardMapScreen';
 import FieldActivityScreen from './components/FieldActivityScreen';
 import VoterLookupScreen from './components/VoterLookupScreen';
 import IssuesFollowUpsScreen from './components/IssuesFollowUpsScreen';
@@ -16,6 +14,9 @@ import PollingDeskScreen from './components/PollingDeskScreen';
 import AdminSetupScreen from './components/AdminSetupScreen';
 import { CheckCircle2, AlertTriangle, XCircle, Info, X } from 'lucide-react';
 
+const WardMapScreen = lazy(() => import('./components/WardMapScreen'));
+const PlatformAdminScreen = lazy(() => import('./components/PlatformAdminScreen'));
+
 function ActiveScreen() {
   const { state } = useCampaign();
 
@@ -23,7 +24,11 @@ function ActiveScreen() {
     case 'overview':
       return <OverviewScreen />;
     case 'map':
-      return <WardMapScreen />;
+      return (
+        <Suspense fallback={<div className="p-6 text-xs text-[#666b70]">Loading ward map…</div>}>
+          <WardMapScreen />
+        </Suspense>
+      );
     case 'field':
       return <FieldActivityScreen />;
     case 'voters':
@@ -113,7 +118,9 @@ function PortalRouter() {
   if (state.portalView === 'platform' && state.authUser.portal === 'platform') {
     return (
       <>
-        <PlatformAdminScreen />
+        <Suspense fallback={<div className="p-6 text-xs text-[#666b70]">Loading platform console…</div>}>
+          <PlatformAdminScreen />
+        </Suspense>
         <GlobalToast />
       </>
     );

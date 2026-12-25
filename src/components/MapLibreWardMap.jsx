@@ -7,7 +7,7 @@ import {
   LngLatBounds,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { LocateFixed, Layers, WifiOff } from 'lucide-react';
+import { LocateFixed, Layers, WifiOff, AlertTriangle, Calendar, X } from 'lucide-react';
 import { KIRTIPUR_MAP_CENTER } from '../data/demoData';
 
 const VECTOR_STYLES = {
@@ -107,6 +107,8 @@ export default function MapLibreWardMap({
   toles,
   filteredToles,
   pollingStations,
+  issues = [],
+  events = [],
   selectedToleId,
   mapMode,
   lang,
@@ -137,6 +139,9 @@ export default function MapLibreWardMap({
   const [tileFallback, setTileFallback] = useState(false);
   const [webglError, setWebglError] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [showIssues, setShowIssues] = useState(true);
+  const [showEvents, setShowEvents] = useState(true);
+  const [activePin, setActivePin] = useState(null); // { kind: 'issue'|'event', item }
 
   const effectiveOffline = offlineMode || tileFallback;
   const effectiveOfflineRef = useRef(effectiveOffline);
@@ -395,7 +400,62 @@ export default function MapLibreWardMap({
         .addTo(map);
       markersRef.current.push(marker);
     }
-  }, [toles, filteredToles, pollingStations, selectedToleId, lang, ratingsDict]);
+
+    const toleById = new Map(toles.map((tl) => [tl.id, tl]));
+
+    if (showIssues) {
+      issues.forEach((iss, idx) => {
+        const tl = toleById.get(iss.toleId);
+        if (!tl || !Array.isArray(tl.geoCenter) || !visibleIds.has(tl.id)) return;
+        const offsetLng = tl.geoCenter[0] - 0.00075 - (idx % 2) * 0.0003;
+        const offsetLat = tl.geoCenter[1] + 0.00072;
+
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.title = `${iss.id} · ${lang === 'ne' ? iss.topicNe : iss.topicEn} (${iss.status})`;
+        el.className = `w-5 h-5 rounded-full text-white border-2 border-white shadow flex items-center justify-center text-[10px] font-bold cursor-pointer ${
+          iss.priority === 'urgent' ? 'bg-[#9e1b24]' : 'bg-[#9a5b13]'
+        }`;
+        el.textContent = '!';
+        el.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          onSelectToleRef.current(tl);
+          setActivePin({ kind: 'issue', item: iss });
+        });
+
+        const marker = new Marker({ element: el, anchor: 'center' })
+          .setLngLat([offsetLng, offsetLat])
+          .addTo(map);
+        markersRef.current.push(marker);
+      });
+    }
+
+    if (showEvents) {
+      events.forEach((evItem, idx) => {
+        const tl = toleById.get(evItem.toleId);
+        if (!tl || !Array.isArray(tl.geoCenter) || !visibleIds.has(tl.id)) return;
+        const offsetLng = tl.geoCenter[0] + 0.0008 + (idx % 2) * 0.0003;
+        const offsetLat = tl.geoCenter[1] - 0.00072;
+
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.title = `${lang === 'ne' ? evItem.titleNe : evItem.titleEn} · ${evItem.date} ${evItem.time}`;
+        el.className =
+          'w-5 h-5 rounded-full bg-[#162a45] text-white border-2 border-white shadow flex items-center justify-center text-[9px] font-bold cursor-pointer';
+        el.textContent = 'E';
+        el.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          onSelectToleRef.current(tl);
+          setActivePin({ kind: 'event', item: evItem });
+        });
+
+        const marker = new Marker({ element: el, anchor: 'center' })
+          .setLngLat([offsetLng, offsetLat])
+          .addTo(map);
+        markersRef.current.push(marker);
+      });
+    }
+  }, [toles, filteredToles, pollingStations, issues, events, showIssues, showEvents, selectedToleId, lang, ratingsDict]);
 
   // Fit bounds when ward filter changes
   useEffect(() => {
@@ -474,7 +534,71 @@ export default function MapLibreWardMap({
         >
           <LocateFixed className="w-3 h-3" /> Fit Ward
         </button>
+
+        <button
+          type="button"
+          onClick={() => setShowIssues((v) => !v)}
+          className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-[11px] font-medium shadow-2xs cursor-pointer ${
+            showIssues
+              ? 'bg-[#9e1b24] text-white border-[#9e1b24]'
+              : 'bg-white/95 text-[#2d3136] border-[#d4d2c9]'
+          }`}
+        >
+          <AlertTriangle className="w-3 h-3" /> Issues ({issues.length})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowEvents((v) => !v)}
+          className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-[11px] font-medium shadow-2xs cursor-pointer ${
+            showEvents
+              ? 'bg-[#162a45] text-white border-[#162a45]'
+              : 'bg-white/95 text-[#2d3136] border-[#d4d2c9]'
+          }`}
+        >
+          <Calendar className="w-3 h-3" /> Events ({events.length})
+        </button>
       </div>
+
+      {activePin && (
+        <div className="absolute bottom-3 left-3 z-10 max-w-xs bg-white/95 backdrop-blur-xs border border-[#d4d2c9] rounded-md p-2.5 shadow-md text-xs space-y-1">
+          <div className="flex items-start justify-between gap-2">
+            <span
+              className={`font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                activePin.kind === 'issue'
+                  ? 'bg-[#fdf2f2] text-[#82141c]'
+                  : 'bg-[#edf1f6] text-[#162a45]'
+              }`}
+            >
+              {activePin.kind === 'issue'
+                ? `${activePin.item.id} · ${activePin.item.status}`
+                : `${activePin.item.type} · ${activePin.item.date}`}
+            </span>
+            <button
+              type="button"
+              onClick={() => setActivePin(null)}
+              className="text-[#666b70] hover:text-[#111315] cursor-pointer"
+              aria-label="Close pin details"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <p className="font-semibold text-[#111315]">
+            {activePin.kind === 'issue'
+              ? lang === 'ne'
+                ? activePin.item.topicNe
+                : activePin.item.topicEn
+              : lang === 'ne'
+                ? activePin.item.titleNe
+                : activePin.item.titleEn}
+          </p>
+          <p className="text-[11px] text-[#4a4f55] leading-snug">
+            {activePin.kind === 'issue'
+              ? activePin.item.summaryEn
+              : `${activePin.item.time} · ${activePin.item.permissionStatus} (Est. ${activePin.item.headcount})`}
+          </p>
+        </div>
+      )}
     </div>
   );
 }
