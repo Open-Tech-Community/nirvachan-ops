@@ -1,39 +1,40 @@
 # NirvachanOps — Nepal Local Election Campaign Dashboard (2084 BS)
 
-A privacy-first, open-source campaign operations desk and public candidate portal built for local-level elections in Nepal using React, Vite, and Tailwind CSS.
+A privacy-first, open-source campaign operations desk, FastAPI + PostgreSQL backend, and public candidate portal built for local-level elections in Nepal.
 
-**Live Demo (GitHub Pages):** [https://open-tech-community.github.io/nirvachan-ops/](https://open-tech-community.github.io/nirvachan-ops/)
+**Live Demo (GitHub Pages Static Mode):** [https://open-tech-community.github.io/nirvachan-ops/](https://open-tech-community.github.io/nirvachan-ops/)
 
-## Why This Exists & Current Status
+## Why This Exists & Legal Readiness
 
-This project is released openly as a small contribution toward closing the **quality-software gap** and improving **ease of access to reliable civic technology for everyone**—because fair, well-organized tools belong in the hands of every local campaign, not just well-funded teams. That is what practical democracy looks like.
+This project is released openly as a contribution toward closing the **quality-software gap** and improving **ease of access to reliable civic technology for everyone**—because fair, well-organized tools belong in the hands of every local campaign, not just well-funded teams.
 
-> **Work in Progress (Frontend Demo Only):** This is **not the complete version** yet. What is live today is the **frontend prototype** with demo data persisted in browser `localStorage`. **The backend system is currently on the way** (server-side API, isolated multi-tenant database with PostGIS, real authentication & 2FA, encrypted backups, and offline sync endpoints). Before any live election deployment in Nepal, a Nepali lawyer should also review voter-roll imports, visit workflows, consent text, and data retention against the **Individual Privacy Act, 2075** and the **2084 Election Code of Conduct**.
+> **Important Legal Review Note:** Before any live election deployment in Nepal, a Nepali lawyer should review voter-roll imports, visit workflows, Nepali consent text, and data retention periods against the **Individual Privacy Act, 2075** and the **2084 Election Code of Conduct**.
 
 ---
 
 ## Screenshots
 
 ### Staff Sign-In (Private Operations Portal)
-![Campaign Staff Sign In](./screenshots/01-staff-sign-in.png)
+![Campaign Staff Sign In](./frontend/screenshots/01-staff-sign-in.png)
 
 ### Public Candidate Website
-![Public Candidate Website](./screenshots/02-public-candidate-site.png)
+![Public Candidate Website](./frontend/screenshots/02-public-candidate-site.png)
 
 ### Today's Briefing & Field Operations
-![Today's Briefing Dashboard](./screenshots/03-todays-briefing-dashboard.png)
+![Today's Briefing Dashboard](./frontend/screenshots/03-todays-briefing-dashboard.png)
 
 ### Campaign Finance & Paid Online Ads Ledger
-![Finance and Ads Ledger](./screenshots/04-finance-and-ads-ledger.png)
+![Finance and Ads Ledger](./frontend/screenshots/04-finance-and-ads-ledger.png)
 
 ---
 
-## Core Principles & Guardrails
+## Core Principles & Guardrails (Enforced Server-Side)
 
-- **No Voter Political Profiling:** Households store visit status only (`Met`, `Not Home`, `Do Not Visit`). No voting intention, support scores, party affiliation, caste, religion, citizenship number, or date of birth are recorded.
-- **Role-Based & Ward-Scoped Views:** Supports Campaign Manager, Candidate, Ward Coordinator (own ward), Volunteer (own turf & ward), Finance Officer, Polling Desk, and System Admin (no voter records by default).
-- **Ground Issue Solving:** Ward coordinators and field teams triage neighborhood issues through **Reported → Field Verified → Escalated to Agency → Resolved** with municipal/utility assignment and timestamped verification notes.
-- **Campaign Window Lock & Practice Mode:** Simulates the 17-day campaign window, 7 AM–7 PM door-to-door cutoff, 48-hour silence period, and offline sync validation—while allowing dry runs anytime in `[TEST]` Practice Mode.
+- **Zero Voter Political Profiling:** `voters` stores **only** `name_en`, `name_ne`, `voter_number`, `ward_code`, and `polling_station_id`. CSV voter-roll imports (`POST /api/v1/voters/import-csv`) strip disallowed PII/political columns (`phone`, `citizenship`, `dob`, `caste`, `religion`, `party`, etc.) and record stripped headers to `audit_logs`.
+- **Door-to-Door Status Only & Campaign Window Lock:** Visits store `met | not_home | do_not_visit` only. Real visits (`isTraining = false`) and events are validated server-side against the 17-day campaign window, `07:00`–`19:00` `Asia/Kathmandu` hours, and the 48-hour silence period. Offline sync (`POST /api/v1/sync`) is idempotent via `clientOfflineId` and isolates window violations in `rejected_visits`.
+- **Code of Conduct Limits:** Turf team size is capped at `1 <= teamSize <= 25`, cash income `> NPR 25,000` triggers compliance alerts, and candidate-post spend ceilings flag `>= 80%`.
+- **Explicit Nepali Consent & 30-Day Post-Results Erasure:** Follow-up callbacks require `consentGiven = true` and `consentTextNe`. Deleting a follow-up or deactivating a volunteer queues a `device_wipes` record for offline devices, and `POST /api/v1/admin/post-results-erasure` (plus a daily `systemd` maintenance timer) purges voter, visit, and follow-up tables 30 days after `results_date_ad` while retaining statutory finance, ad, anonymized issue, and audit records.
+- **Role-Based & Ward-Scoped Access:** Supports Campaign Manager, Candidate, Ward Coordinator (own ward), Volunteer (own ward), Finance Officer, Polling Desk, System Admin (`403 Forbidden` on voter records), and an opt-in Platform Operator Console (`PLATFORM_CONSOLE_ENABLED=false` by default).
 - **Bilingual & Dual-Calendar:** Supports English and Nepali Unicode (`नेपाली`) with Bikram Sambat (`2083/2084 BS`) + Gregorian (`AD`) dates and `NPR` formatting.
 
 ---
@@ -42,131 +43,158 @@ This project is released openly as a small contribution toward closing the **qua
 
 | Path | Portal | Access |
 | --- | --- | --- |
-| `/` / `/login` | Private Campaign Sign In | Public entry for staff login & 1-click demo accounts |
-| `/public` | Public Candidate Website | Open to voters (manifesto, neutral polling-station finder, live ground issues, events, ad/spend disclosures, issue form) |
+| `/` / `/login` | Private Campaign Sign In | Staff login (Argon2 + JWT + TOTP 2FA) & optional demo quick-access when `VITE_DEMO_MODE=true` |
+| `/public` | Public Candidate Website | Open to voters (manifesto, rate-limited station finder, live ground issues, events, ad/spend disclosures, consent-gated issue form) |
 | `/app/overview` | Today's Briefing | Authenticated staff (days to polling, coverage, spend, priority toles, 2022/2084 targets) |
-| `/app/map` | Ward & Walk Sheets | Interactive MapLibre GL JS + OpenStreetMap vector map (`OpenFreeMap`), ground issue & event overlays, offline GeoJSON & schematic SVG fallback, printable walk sheet table, ratings, ≤25 turf team assignments |
-| `/app/field` | Field Log & Sync | Household visit capture, offline queue simulation, hourly chart, sync rejections |
-| `/app/voters` | Voter Station Finder | Instant Nepali/English search by Name, Voter Number, and Polling Station only + printable neutral voter slip (*मतदाता पर्ची*) |
-| `/app/issues` | Ground Issues Desk | Master-detail case resolution workflow + Nepali consent-gated resident callbacks |
+| `/app/map` | Ward & Walk Sheets | Interactive MapLibre GL JS + OpenStreetMap vector map, GeoJSON boundary imports, schematic SVG fallback, printable walk sheets, ≤25 turf assignments |
+| `/app/field` | Field Log & Sync | Household visit capture, persistent offline queue, sync validation, rejected visits log |
+| `/app/voters` | Voter Station Finder | Search by Name / Voter Number + printable neutral voter slip (*मतदाता पर्ची*), audit-logged |
+| `/app/issues` | Ground Issues Desk | Case resolution workflow + Nepali consent-gated callbacks & device wipe propagation |
 | `/app/finance` | Finance & Ads | Income/expense ledger, 80% ceiling alerts, >NPR 25,000 cash alerts, paid online ads, CSV export |
-| `/app/events` | Events & Notices | Campaign-window-locked event scheduler & volunteer-only notices |
-| `/app/polling` | Polling Day Desk | Station turnout, booth agent check-in & *Muchulka* status, editable 7-position ballot tallies, and outside-station incident tracking |
-| `/app/reports` | Reports & Insights | Multi-filter campaign analytics (ward, date range, tole rating, issue stage, candidate post), automated operational insights, and downloadable Unicode-safe PDFs |
-| `/app/admin` | Campaign Setup & Team | Self-service local-level setup, GeoJSON boundary & privacy-stripped voter CSV imports, volunteer onboarding/remote sign-out, 30-day erasure, audit log |
-| `/platform/` | Platform Operator Panel | **Locked** (`PLATFORM_CONSOLE_ENABLED = false` in `src/context/CampaignContext.jsx`) for operator-only enablement later |
-
-### Demo Credentials
-
-On the sign-in page, click **Enter as Demo Campaign Admin** or sign in with:
-
-- **Demo Campaign Admin:** `admin@kirtipur2084.org.np` / `demo-admin-2084` (2FA code: `208401`)
-- **Ward 3 Coordinator:** `binita.w3@kirtipur2084.org.np` / `ward3-coord-2084`
-- **Field Volunteer:** `asha.vol@kirtipur2084.org.np` / `volunteer-2084`
-- **Finance Officer:** `finance@kirtipur2084.org.np` / `finance-2084` (2FA code: `208401`)
-- **Polling Desk:** `desk@kirtipur2084.org.np` / `polling-2084`
+| `/app/events` | Events & Notices | Campaign-window-locked event scheduler & active-volunteer-only notices |
+| `/app/polling` | Polling Day Desk | Station turnout, booth agent check-in & *Muchulka* status, 7-position ballot tallies, incident tracking |
+| `/app/reports` | Reports & Insights | Multi-filter analytics, server-side insights API, and Unicode-safe PDF exports |
+| `/app/admin` | Campaign Setup & Team | Municipal setup, GeoJSON & privacy-stripped CSV imports, volunteer remote sign-out, encrypted backup & 30-day erasure |
+| `/platform/` | Platform Operator Panel | **Locked** (`PLATFORM_CONSOLE_ENABLED=false`) unless explicitly enabled |
 
 ---
 
 ## Tech Stack
 
-- **React 19** + **Vite 8**
-- **Tailwind CSS v4** (`@tailwindcss/vite`)
-- **MapLibre GL JS** + **OpenStreetMap** vector tiles ([OpenFreeMap](https://openfreemap.org/) `positron` & `liberty` styles) with GeoJSON ward/tole layers and offline local-GeoJSON / schematic SVG fallback
-- **jsPDF** for downloadable English & Nepali Unicode campaign PDF reports
-- **Lucide React** icons
-- **Typography:** `IBM Plex Sans`, `Newsreader`, `IBM Plex Mono`, and `Noto Sans Devanagari`
+- **Frontend (`frontend/`):** React 19, Vite 8, Tailwind CSS v4, MapLibre GL JS, jsPDF, Lucide React
+- **Backend (`backend/`):** Python 3.10–3.12+, FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL 16 (`psycopg`), PyJWT, Argon2 (`argon2-cffi`), PyOTP, Uvicorn
+- **Deployment (`deploy/`):** Ubuntu 22.04 / 24.04 LTS, Nginx (static frontend + reverse proxy), `systemd` (Uvicorn API service + daily maintenance timer replacing Celery/Redis), Let's Encrypt Certbot, UFW
+
+---
+
+## Repository Structure
+
+```text
+├── frontend/                  # React 19 + Vite 8 + Tailwind v4 SPA
+│   ├── src/
+│   │   ├── api/client.js      # Centralized JWT + API fetch client
+│   │   ├── context/           # CampaignContext (Live API mode + VITE_DEMO_MODE=true offline demo)
+│   │   ├── components/        # All private, public, and platform screens
+│   │   ├── data/              # Kirtipur 2084 demo preset
+│   │   ├── i18n/              # English & Nepali translations
+│   │   └── utils/             # Bikram Sambat helpers, CSV/GeoJSON importers, insights & PDF export
+│   ├── screenshots/
+│   └── .env.example
+├── backend/                   # FastAPI + PostgreSQL API
+│   ├── alembic/               # Database migrations
+│   ├── app/
+│   │   ├── models/            # SQLAlchemy 2.0 domain models
+│   │   ├── schemas/           # Pydantic v2 camelCase schemas
+│   │   ├── services/          # Window compliance, importers, insights, encrypted backups
+│   │   ├── routers/           # /api/v1/* endpoints
+│   │   ├── cli.py             # seed-demo, seed-initial, run-maintenance
+│   │   └── main.py            # FastAPI app factory
+│   ├── tests/                 # pytest integration suite
+│   ├── requirements.txt
+│   └── .env.example
+├── deploy/                    # Ubuntu production deployment templates & interactive installer
+│   ├── setup_ubuntu.sh
+│   ├── nginx-nirvachanops.conf.tpl
+│   ├── nirvachanops-api.service.tpl
+│   ├── nirvachanops-jobs.service.tpl
+│   └── nirvachanops-jobs.timer.tpl
+└── BACKEND_AND_DEPLOYMENT_SPEC.md
+```
 
 ---
 
 ## Local Development
 
-### Prerequisites
-
-- **Node.js** `20+` (tested on `v22.22.1`) and **npm**
-
-### Setup & Run
+### 1. Backend Setup (`backend/`)
 
 ```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+For quick local development with SQLite and demo accounts:
+
+```bash
+export DATABASE_URL="sqlite:///./nirvachanops_dev.db"
+export DEMO_AUTH_ENABLED="true"
+export ALLOW_CLOCK_SIMULATION="true"
+
+alembic upgrade head
+python -m app.cli seed-demo
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Run backend tests and linter:
+
+```bash
+cd backend
+pytest
+ruff check .
+```
+
+### 2. Frontend Setup (`frontend/`)
+
+```bash
+cd frontend
+cp .env.example .env.local
+# Default .env.example points VITE_API_BASE_URL=http://localhost:8000 and VITE_DEMO_MODE=false
 npm install
 npm run dev
 ```
 
-Run the unit test suite (campaign-window compliance, Bikram Sambat helpers, GeoJSON & privacy-stripped CSV importers):
+To run the frontend standalone in offline browser-only demo mode (used for GitHub Pages):
 
 ```bash
+VITE_DEMO_MODE=true npm run dev
+```
+
+Run frontend unit tests and production build:
+
+```bash
+cd frontend
 npm test
+npm run build
 ```
 
-Open the local URL printed by Vite (typically `http://localhost:5173`).
+### Demo Credentials (When `DEMO_AUTH_ENABLED=true` or `VITE_DEMO_MODE=true`)
 
-### Production & GitHub Pages Build
+- **Campaign Admin:** `admin@kirtipur2084.org.np` / `demo-admin-2084` (2FA code: `208401`)
+- **Ward 3 Coordinator:** `binita.w3@kirtipur2084.org.np` / `ward3-coord-2084`
+- **Field Volunteer:** `asha.vol@kirtipur2084.org.np` / `volunteer-2084`
+- **Finance Officer:** `finance@kirtipur2084.org.np` / `finance-2084` (2FA code: `208401`)
+- **Polling Desk:** `desk@kirtipur2084.org.np` / `polling-2084`
+- **System Admin:** `sysadmin@kirtipur2084.org.np` / `sysadmin-2084`
+
+---
+
+## Ubuntu Server Deployment (22.04 / 24.04 LTS — No Docker, No Celery)
+
+1. Point your DNS `A` record(s) to your Ubuntu VPS IP (`app.yourdomain.org.np` and `api.yourdomain.org.np`, or a single domain `yourdomain.org.np`).
+2. Clone the repository on the server and run the interactive installer:
 
 ```bash
-# Standard production build
-npm run build
-
-# GitHub Pages build (with /nirvachan-ops/ base path)
-GITHUB_PAGES=true npm run build
+sudo bash deploy/setup_ubuntu.sh
 ```
 
-### Hosting on GitHub Pages
+The installer interactively prompts for hosting topology (Option A two subdomains or Option B single domain `/api`), PostgreSQL credentials, JWT/TOTP/backup keys, initial Campaign Admin credentials, production flags (`DEMO_AUTH_ENABLED=false`, `PLATFORM_CONSOLE_ENABLED=false`), Uvicorn worker count, UFW firewall, and Let's Encrypt Certbot SSL.
 
-This repository includes [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml) to build and deploy `dist/` automatically on push to `main` or `master`:
+It installs and enables:
+- **PostgreSQL** (`nirvachanops` DB in `Asia/Kathmandu` timezone)
+- **Uvicorn** via `nirvachanops-api.service`
+- **Daily encrypted `pg_dump` + 30-day post-results retention check** via `nirvachanops-jobs.timer`
+- **Nginx** serving `frontend/dist/` and proxying API requests to `127.0.0.1:8000`
 
-1. Push this repository to GitHub (`Open-Tech-Community/nirvachan-ops`).
-2. In GitHub, open **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
-3. The workflow deploys the live site to **https://open-tech-community.github.io/nirvachan-ops/**.
+Post-install verification commands:
 
----
-
-## Project Structure
-
-```text
-├── index.html
-├── package.json
-├── vite.config.js
-├── screenshots/                        # Demo screenshots referenced in README
-└── src/
-    ├── App.jsx                         # Portal router & global toast
-    ├── main.jsx
-    ├── index.css                       # Tailwind v4 & design tokens
-    ├── context/CampaignContext.jsx     # State, localStorage persistence, BASE_URL routing & rules
-    ├── data/demoData.js                # Demo Kirtipur wards, GeoJSON toles, stations, voters, finance & accounts
-    ├── i18n/translations.js            # English & Nepali UI dictionary
-    ├── utils/
-    │   ├── bsDate.js                 # Bikram Sambat (2083/2084) & NPR formatters
-    │   ├── importers.js              # Sanitized voter CSV & GeoJSON tole parsers
-    │   ├── reportInsights.js         # Filtered campaign insight & KPI aggregator
-    │   ├── reportPdf.js              # Multi-page Unicode PDF generator (jsPDF)
-    │   └── __tests__/                # Vitest unit tests for compliance, importers & reports
-    └── components/
-        ├── Layout.jsx                  # Authenticated sidebar shell & role/clock simulators
-        ├── LoginScreen.jsx             # Private login & 1-click demo access
-        ├── PublicCandidateSite.jsx     # Voter-facing candidate website
-        ├── OverviewScreen.jsx
-        ├── WardMapScreen.jsx           # OSM vector map, schematic SVG & printable walk sheets
-        ├── MapLibreWardMap.jsx         # MapLibre GL JS + OpenStreetMap/OpenFreeMap renderer
-        ├── FieldActivityScreen.jsx
-        ├── VoterLookupScreen.jsx
-        ├── IssuesFollowUpsScreen.jsx
-        ├── FinanceScreen.jsx
-        ├── EventsNoticesScreen.jsx
-        ├── PollingDeskScreen.jsx
-        ├── ReportsScreen.jsx           # Filtered insights, ward/finance breakdowns & PDF download
-        ├── AdminSetupScreen.jsx
-        ├── PlatformAdminScreen.jsx     # Platform customers & billing console (locked by default)
-        └── PlatformLockedScreen.jsx    # Operator-only lock screen for /platform/
+```bash
+curl -s http://127.0.0.1:8000/api/v1/health
+sudo systemctl status nirvachanops-api
+sudo systemctl list-timers | grep nirvachanops
+sudo certbot renew --dry-run
 ```
-
----
-
-## Roadmap (What's Next)
-
-- [x] **Frontend Operations Demo:** Private staff workspace, ground-issue resolution desk, walk sheets, voter station finder, finance/ads compliance, and public candidate website
-- [ ] **Backend System (In Progress):** REST/API service, PostgreSQL + PostGIS tenant isolation, server-enforced 2FA, audit trails, encrypted backups, and offline sync queue
-- [ ] **SMS & Field PWA:** Local SMS gateway integration for 2FA/team notices and installable offline mobile caching
-- [ ] **Legal & Load Gate:** Legal review of Nepali consent & voter-roll fields plus pre-window load testing
 
 ---
 

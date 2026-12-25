@@ -1,0 +1,33 @@
+from app.routers import (
+    admin,
+    auth,
+    campaign,
+    events,
+    finance,
+    health,
+    issues,
+    platform,
+    polling,
+    public,
+    reports,
+    toles,
+    visits,
+    voters,
+)
+
+__all__ = [
+    "admin",
+    "auth",
+    "campaign",
+    "events",
+    "finance",
+    "health",
+    "issues",
+    "platform",
+    "polling",
+    "public",
+    "reports",
+    "toles",
+    "visits",
+    "voters",
+]

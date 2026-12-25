@@ -154,11 +154,11 @@ export default function IssuesFollowUpsScreen() {
     setNoteInput('');
   };
 
-  const handleAddFollowUp = (e) => {
+  const handleAddFollowUp = async (e) => {
     e.preventDefault();
     const tole = availableToles.find((tl) => tl.id === fuToleId) || availableToles[0];
     if (!tole || !fuName.trim() || !fuPhone.trim() || !fuTopic.trim()) return;
-    const ok = addFollowUp({
+    const ok = await addFollowUp({
       name: fuName.trim(),
       phone: fuPhone.trim(),
       wardId: tole.wardId,

@@ -1,0 +1,17 @@
+[project]
+name = "nirvachanops-backend"
+version = "1.0.0"
+description = "Privacy-first FastAPI + PostgreSQL backend for NirvachanOps (Nepal Local Election Campaign Platform)"
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

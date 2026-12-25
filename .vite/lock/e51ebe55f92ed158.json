@@ -1,0 +1,14 @@
+{
+  "command": "dev",
+  "root": "/home/arjun/projects/test/Nepal local election campaign dashboard requirements",
+  "configFile": null,
+  "mode": "development",
+  "pid": 164688,
+  "startTime": "linux:1797939186:25365738",
+  "urls": {
+    "local": [
+      "http://localhost:5174/"
+    ],
+    "network": []
+  }
+}

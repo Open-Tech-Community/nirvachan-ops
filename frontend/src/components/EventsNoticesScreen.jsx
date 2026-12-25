@@ -38,12 +38,12 @@ export default function EventsNoticesScreen() {
 
   const activeVolunteers = state.volunteers.filter((v) => v.status === 'active');
 
-  const handleAddEvent = (e) => {
+  const handleAddEvent = async (e) => {
     e.preventDefault();
     setEvtError('');
     const tl = availableToles.find((tItem) => tItem.id === toleId) || availableToles[0];
     if (!tl || !titleEn.trim()) return;
-    const res = addEvent({
+    const res = await addEvent({
       titleEn: titleEn.trim(),
       titleNe: titleEn.trim(),
       wardId: tl.wardId,

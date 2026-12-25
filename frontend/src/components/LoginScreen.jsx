@@ -4,33 +4,42 @@ import { useCampaign } from '../context/CampaignContext';
 import { DEMO_ACCOUNTS } from '../data/demoData';
 
 export default function LoginScreen() {
-  const { state, t, setLang, setPortalView, loginWithAccount, loginWithCredentials } = useCampaign();
+  const { state, t, isDemoMode, setLang, setPortalView, loginWithAccount, loginWithCredentials } = useCampaign();
   const lang = state.lang;
   const lt = t.login;
 
-  const [email, setEmail] = useState('admin@kirtipur2084.org.np');
-  const [password, setPassword] = useState('demo-admin-2084');
-  const [otpCode, setOtpCode] = useState('208401');
+  const [email, setEmail] = useState(isDemoMode ? 'admin@kirtipur2084.org.np' : '');
+  const [password, setPassword] = useState(isDemoMode ? 'demo-admin-2084' : '');
+  const [otpCode, setOtpCode] = useState(isDemoMode ? '208401' : '');
   const [needsOtp, setNeedsOtp] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [showAllDemos, setShowAllDemos] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    const res = loginWithCredentials(email, password, otpCode);
-    if (!res.ok) {
-      if (res.requires2FA) setNeedsOtp(true);
-      setErrorMsg(res.reason);
+    setSubmitting(true);
+    try {
+      const res = await loginWithCredentials(email, password, otpCode);
+      if (!res.ok) {
+        if (res.requires2FA) setNeedsOtp(true);
+        setErrorMsg(res.reason);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleQuickFill = (acc) => {
+  const handleQuickFill = async (acc) => {
     setErrorMsg('');
     setEmail(acc.email);
     setPassword(acc.password);
     if (acc.requires2FA) setOtpCode('208401');
-    loginWithAccount(acc, true);
+    const res = await loginWithAccount(acc, true);
+    if (res && !res.ok && res.reason) {
+      setErrorMsg(res.reason);
+    }
   };
 
   const adminDemo = DEMO_ACCOUNTS.find((a) => a.id === 'ACC-MGR');
@@ -126,14 +135,16 @@ export default function LoginScreen() {
 
               <button
                 type="submit"
-                className="w-full py-2.5 rounded bg-[#19232f] hover:bg-[#101720] text-white text-sm font-medium cursor-pointer transition"
+                disabled={submitting}
+                className="w-full py-2.5 rounded bg-[#19232f] hover:bg-[#101720] disabled:opacity-60 text-white text-sm font-medium cursor-pointer transition"
               >
                 {lang === 'ne' ? 'प्रवेश गर्नुहोस्' : 'Sign In'}
               </button>
             </form>
 
-            {/* Primary Demo Admin Button + Other Roles Toggle */}
-            <div className="pt-4 border-t border-[#eceae3] space-y-2.5">
+            {/* Primary Demo Admin Button + Other Roles Toggle (shown in Demo Mode) */}
+            {isDemoMode && (
+              <div className="pt-4 border-t border-[#eceae3] space-y-2.5">
               {adminDemo && (
                 <button
                   type="button"
@@ -178,7 +189,8 @@ export default function LoginScreen() {
                   </button>
                 </div>
               )}
-            </div>
+              </div>
+            )}
           </div>
 
           <p className="text-center text-[11px] text-[#767b80]">

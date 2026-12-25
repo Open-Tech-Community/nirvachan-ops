@@ -1,8 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Lock, Languages, CheckCircle2, ArrowRight, MapPin, Search } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 import { CANDIDATE_PUBLIC_PROFILE, CONSENT_TEXT_NE } from '../data/demoData';
 import { formatDualDate, formatNPR } from '../utils/bsDate';
+import { apiClient } from '../api/client';
 
 const STATUS_LABEL = {
   reported: { en: 'Logged', ne: 'दर्ता', cls: 'text-[#666b70] bg-[#f4f3ef]' },
@@ -12,12 +13,14 @@ const STATUS_LABEL = {
 };
 
 export default function PublicCandidateSite() {
-  const { state, t, metrics, setLang, setPortalView, addIssue, addFollowUp } = useCampaign();
+  const { state, t, isDemoMode, metrics, setLang, setPortalView, addIssue, addFollowUp, notify } = useCampaign();
   const lang = state.lang;
-  const profile = CANDIDATE_PUBLIC_PROFILE;
+  const profile = state.publicCandidateProfile || CANDIDATE_PUBLIC_PROFILE;
+  const consentTextNe = state.publicConsentTextNe || CONSENT_TEXT_NE;
   const ps = t.publicSite;
 
   const [stationQuery, setStationQuery] = useState('');
+  const [remoteMatches, setRemoteMatches] = useState([]);
   const [selectedWardId, setSelectedWardId] = useState('W3');
   const [issueText, setIssueText] = useState('');
   const [wantFollowUp, setWantFollowUp] = useState(false);
@@ -26,9 +29,31 @@ export default function PublicCandidateSite() {
   const [consentChecked, setConsentChecked] = useState(false);
   const [submittedNote, setSubmittedNote] = useState('');
 
+  useEffect(() => {
+    if (isDemoMode) return;
+    const q = stationQuery.trim();
+    if (q.length < 2) {
+      setRemoteMatches([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiClient.get(
+          `/public/station-lookup?q=${encodeURIComponent(q)}`,
+          { skipAuth: true }
+        );
+        setRemoteMatches(res.matches || []);
+      } catch {
+        setRemoteMatches([]);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [stationQuery, isDemoMode]);
+
   const stationMatches = useMemo(() => {
     const q = stationQuery.trim();
     if (q.length < 2) return [];
+    if (!isDemoMode) return remoteMatches;
     const lower = q.toLowerCase();
     return state.voters
       .filter(
@@ -38,32 +63,55 @@ export default function PublicCandidateSite() {
           v.voterNumber.includes(q)
       )
       .slice(0, 6);
-  }, [stationQuery, state.voters]);
+  }, [stationQuery, state.voters, isDemoMode, remoteMatches]);
 
-  const handlePublicSubmit = (e) => {
+  const handlePublicSubmit = async (e) => {
     e.preventDefault();
     if (!issueText.trim()) return;
     const firstTole = state.toles.find((tl) => tl.wardId === selectedWardId) || state.toles[0];
 
-    addIssue({
-      wardId: selectedWardId,
-      toleId: firstTole.id,
-      topicEn: 'Resident Website Submission',
-      topicNe: 'वेबसाइटबाट प्राप्त नागरिक सुझाव',
-      summaryEn: issueText.trim(),
-    });
-
-    if (wantFollowUp) {
-      if (!residentName.trim() || !residentPhone.trim() || !consentChecked) return;
-      addFollowUp({
-        name: residentName.trim(),
-        phone: residentPhone.trim(),
+    if (!isDemoMode) {
+      try {
+        await apiClient.post(
+          '/public/issues',
+          {
+            tenantId: state.config?.campaignId,
+            wardId: selectedWardId,
+            toleId: firstTole?.id,
+            summaryEn: issueText.trim(),
+            wantFollowUp,
+            residentName: wantFollowUp ? residentName.trim() : null,
+            residentPhone: wantFollowUp ? residentPhone.trim() : null,
+            consentGiven: wantFollowUp ? consentChecked : false,
+            consentTextNe: wantFollowUp ? consentTextNe : null,
+          },
+          { skipAuth: true }
+        );
+      } catch (err) {
+        notify(err.detail || 'Could not submit issue.', 'error');
+        return;
+      }
+    } else {
+      addIssue({
         wardId: selectedWardId,
-        toleId: firstTole.id,
-        topic: issueText.trim(),
-        consentGiven: consentChecked,
-        consentTextNe: CONSENT_TEXT_NE,
+        toleId: firstTole?.id || `${selectedWardId}-GEN`,
+        topicEn: 'Resident Website Submission',
+        topicNe: 'वेबसाइटबाट प्राप्त नागरिक सुझाव',
+        summaryEn: issueText.trim(),
       });
+
+      if (wantFollowUp) {
+        if (!residentName.trim() || !residentPhone.trim() || !consentChecked) return;
+        addFollowUp({
+          name: residentName.trim(),
+          phone: residentPhone.trim(),
+          wardId: selectedWardId,
+          toleId: firstTole?.id || `${selectedWardId}-GEN`,
+          topic: issueText.trim(),
+          consentGiven: consentChecked,
+          consentTextNe,
+        });
+      }
     }
 
     setSubmittedNote(
@@ -299,7 +347,7 @@ export default function PublicCandidateSite() {
             ) : (
               <div className="divide-y divide-[#eceae3] border border-[#e5e3dc] rounded">
                 {stationMatches.map((v) => {
-                  const st = state.pollingStations.find((p) => p.id === v.pollingStationId);
+                  const st = v.pollingStation || state.pollingStations.find((p) => p.id === v.pollingStationId);
                   return (
                     <div key={v.id} className="p-2.5 flex items-center justify-between gap-2 bg-[#faf9f5]">
                       <div>
@@ -330,7 +378,7 @@ export default function PublicCandidateSite() {
               <div>
                 <p className="text-[#666b70]">{ps.paidOnlineAds}</p>
                 <p className="text-xl font-semibold font-mono text-[#111315]">{formatNPR(metrics.totalAdsSpend, lang)}</p>
-                <p className="text-[11px] text-[#666b70]">{state.ads.length} {ps.disclosedAds}</p>
+                <p className="text-[11px] text-[#666b70]">{state.publicFinanceSummary?.adsCount ?? state.ads.length} {ps.disclosedAds}</p>
               </div>
             </div>
             <p className="text-[11px] text-[#666b70] pt-2 border-t border-[#eceae3]">

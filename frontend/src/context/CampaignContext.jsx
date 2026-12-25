@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   ROLES,
   CLOCK_SCENARIOS,
@@ -21,16 +21,26 @@ import {
   PLATFORM_PLANS,
   INITIAL_PLATFORM_TENANTS,
   INITIAL_PLATFORM_INVOICES,
+  CANDIDATE_PUBLIC_PROFILE,
+  CONSENT_TEXT_NE,
   buildGeoPolygonRing,
   KIRTIPUR_MAP_CENTER,
 } from '../data/demoData';
 import { TRANSLATIONS } from '../i18n/translations';
 import { parseSanitizedVoterCsv, parseGeoJsonToles } from '../utils/importers';
+import {
+  apiClient,
+  getAuthToken,
+  setAuthToken,
+  setOnUnauthorized,
+  IS_DEMO_MODE,
+  OFFLINE_QUEUE_STORAGE_KEY,
+} from '../api/client';
 
 const STORAGE_KEY = 'nirvachan_ops_demo_v4';
 
 // Locked for operator only until enabled by developer
-export const PLATFORM_CONSOLE_ENABLED = false;
+export const PLATFORM_CONSOLE_ENABLED = import.meta.env.VITE_PLATFORM_CONSOLE_ENABLED === 'true';
 
 const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
 const VALID_APP_TABS = ['overview', 'map', 'field', 'voters', 'issues', 'finance', 'events', 'polling', 'reports', 'admin'];
@@ -68,7 +78,6 @@ function parsePathToRoute(pathname) {
     const tab = VALID_APP_TABS.includes(parts[1]) ? parts[1] : 'overview';
     return { portalView: 'private', activeTab: tab };
   }
-  // Root path "/" (or unknown path) always resolves to default landing view, never last visited page
   return { portalView: 'private', activeTab: 'overview', platformSubTab: 'customers' };
 }
 
@@ -81,7 +90,6 @@ function getCanonicalPath(state, currentPathname) {
     return withBase(`/platform/${state.platformSubTab || 'customers'}`);
   }
   if (!state.authUser) {
-    // Keep root "/" at "/" when landing on root instead of forcing "/login"
     return stripped === '/' ? withBase('/') : withBase('/login');
   }
   if (stripped === '/' && state.activeTab === 'overview') {
@@ -92,18 +100,72 @@ function getCanonicalPath(state, currentPathname) {
 
 const CampaignContext = createContext(null);
 
+function loadPersistedOfflineQueue() {
+  try {
+    const raw = localStorage.getItem(OFFLINE_QUEUE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return [];
+}
+
 function buildInitialState() {
+  if (!IS_DEMO_MODE) {
+    return {
+      lang: 'en',
+      authUser: null,
+      portalView: 'private',
+      platformSubTab: 'customers',
+      roleId: 'campaign_manager',
+      activeTab: 'overview',
+      clockId: 'ACTIVE',
+      trainingMode: false,
+      offlineMode: false,
+      config: INITIAL_CAMPAIGN_CONFIG,
+      publicCandidateProfile: CANDIDATE_PUBLIC_PROFILE,
+      publicFinanceSummary: null,
+      publicConsentTextNe: CONSENT_TEXT_NE,
+      platformPlans: [],
+      platformTenants: [],
+      platformInvoices: [],
+      wards: [],
+      toles: [],
+      pollingStations: [],
+      voters: [],
+      visits: [],
+      offlineQueue: loadPersistedOfflineQueue(),
+      rejectedVisits: [],
+      issues: [],
+      followUps: [],
+      pendingDeviceWipes: [],
+      transactions: [],
+      ads: [],
+      events: [],
+      volunteers: [],
+      notices: [],
+      incidents: [],
+      auditLogs: [],
+    };
+  }
+
   return {
     lang: 'en',
-    authUser: null, // null = unauthenticated; private campaign tool & platform panel require login
-    portalView: 'private', // 'private' | 'public' | 'platform'
-    platformSubTab: 'customers', // 'customers' | 'billing' | 'plans' | 'audit'
+    authUser: null,
+    portalView: 'private',
+    platformSubTab: 'customers',
     roleId: 'campaign_manager',
     activeTab: 'overview',
     clockId: 'ACTIVE',
     trainingMode: false,
     offlineMode: false,
     config: INITIAL_CAMPAIGN_CONFIG,
+    publicCandidateProfile: CANDIDATE_PUBLIC_PROFILE,
+    publicFinanceSummary: null,
+    publicConsentTextNe: CONSENT_TEXT_NE,
     platformPlans: PLATFORM_PLANS,
     platformTenants: INITIAL_PLATFORM_TENANTS,
     platformInvoices: INITIAL_PLATFORM_INVOICES,
@@ -157,8 +219,6 @@ function buildInitialState() {
 }
 
 export function isTimestampAllowedInWindow(timestampStr, electionDateStr) {
-  // Campaign window: 17 days before polling up to 48 hours before polling (exclusive of last 48h)
-  // Allowed hours: 07:00 to 19:00
   if (!timestampStr || !electionDateStr) return { ok: false, reason: 'Missing timestamp' };
   const datePart = timestampStr.slice(0, 10);
   const timePart = timestampStr.slice(11, 16) || '12:00';
@@ -184,42 +244,43 @@ export function isTimestampAllowedInWindow(timestampStr, electionDateStr) {
 export function CampaignProvider({ children }) {
   const [state, setState] = useState(() => {
     let base = buildInitialState();
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        // Never restore last visited navigation route from localStorage
-        const { portalView: _pv, activeTab: _at, platformSubTab: _pst, ...persistedData } = parsed;
-        if (Array.isArray(persistedData.toles)) {
-          const initialToleById = new Map(INITIAL_TOLES.map((tl) => [tl.id, tl]));
-          persistedData.toles = persistedData.toles.map((tl, idx) => {
-            if (tl.geoPolygon && tl.geoCenter) return tl;
-            const fallback = initialToleById.get(tl.id);
-            if (fallback) {
-              return { ...tl, geoCenter: fallback.geoCenter, geoPolygon: fallback.geoPolygon };
-            }
-            const lng = Number((KIRTIPUR_MAP_CENTER[0] + ((idx % 4) - 1.5) * 0.0045).toFixed(5));
-            const lat = Number((KIRTIPUR_MAP_CENTER[1] + (Math.floor(idx / 4) - 1) * 0.004).toFixed(5));
-            return { ...tl, geoCenter: [lng, lat], geoPolygon: buildGeoPolygonRing(lng, lat) };
-          });
+    if (IS_DEMO_MODE) {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          const { portalView: _pv, activeTab: _at, platformSubTab: _pst, ...persistedData } = parsed;
+          if (Array.isArray(persistedData.toles)) {
+            const initialToleById = new Map(INITIAL_TOLES.map((tl) => [tl.id, tl]));
+            persistedData.toles = persistedData.toles.map((tl, idx) => {
+              if (tl.geoPolygon && tl.geoCenter) return tl;
+              const fallback = initialToleById.get(tl.id);
+              if (fallback) {
+                return { ...tl, geoCenter: fallback.geoCenter, geoPolygon: fallback.geoPolygon };
+              }
+              const lng = Number((KIRTIPUR_MAP_CENTER[0] + ((idx % 4) - 1.5) * 0.0045).toFixed(5));
+              const lat = Number((KIRTIPUR_MAP_CENTER[1] + (Math.floor(idx / 4) - 1) * 0.004).toFixed(5));
+              return { ...tl, geoCenter: [lng, lat], geoPolygon: buildGeoPolygonRing(lng, lat) };
+            });
+          }
+          if (Array.isArray(persistedData.pollingStations)) {
+            const initialPsById = new Map(INITIAL_POLLING_STATIONS.map((ps) => [ps.id, ps]));
+            persistedData.pollingStations = persistedData.pollingStations.map((ps) => {
+              const fallback = initialPsById.get(ps.id);
+              if (!fallback) return ps;
+              return {
+                ...fallback,
+                ...ps,
+                lng: typeof ps.lng === 'number' ? ps.lng : fallback.lng,
+                lat: typeof ps.lat === 'number' ? ps.lat : fallback.lat,
+              };
+            });
+          }
+          base = { ...base, ...persistedData };
         }
-        if (Array.isArray(persistedData.pollingStations)) {
-          const initialPsById = new Map(INITIAL_POLLING_STATIONS.map((ps) => [ps.id, ps]));
-          persistedData.pollingStations = persistedData.pollingStations.map((ps) => {
-            const fallback = initialPsById.get(ps.id);
-            if (!fallback) return ps;
-            return {
-              ...fallback,
-              ...ps,
-              lng: typeof ps.lng === 'number' ? ps.lng : fallback.lng,
-              lat: typeof ps.lat === 'number' ? ps.lat : fallback.lat,
-            };
-          });
-        }
-        base = { ...base, ...persistedData };
+      } catch {
+        // ignore storage errors
       }
-    } catch {
-      // ignore storage errors
     }
     const routeOverride = parsePathToRoute(window.location.pathname);
     const merged = { ...base, ...routeOverride };
@@ -239,9 +300,29 @@ export function CampaignProvider({ children }) {
   });
   const [toast, setToast] = useState(null);
 
+  const notify = useCallback((message, tone = 'info') => {
+    setToast({ id: Date.now(), message, tone });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // Persist offlineQueue across refreshes even in Live API Mode
   useEffect(() => {
     try {
-      // Persist domain/session data only; omit current route so "/" never jumps to last visited page
+      localStorage.setItem(OFFLINE_QUEUE_STORAGE_KEY, JSON.stringify(state.offlineQueue || []));
+    } catch {
+      // ignore storage errors
+    }
+  }, [state.offlineQueue]);
+
+  // Persist full demo state in Demo Mode only
+  useEffect(() => {
+    if (!IS_DEMO_MODE) return;
+    try {
       const { portalView: _pv, activeTab: _at, platformSubTab: _pst, ...persistable } = state;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
     } catch {
@@ -249,7 +330,88 @@ export function CampaignProvider({ children }) {
     }
   }, [state]);
 
-  // Sync browser URL path only when navigation state actually changes (never redirect "/" on mount)
+  const hydrateCampaignFromServer = useCallback(async (userObj) => {
+    if (userObj?.portal === 'platform' && PLATFORM_CONSOLE_ENABLED) {
+      const platData = await apiClient.get('/platform/bootstrap');
+      setState((prev) => ({
+        ...prev,
+        ...platData,
+        authUser: userObj,
+        portalView: 'platform',
+      }));
+      return;
+    }
+
+    const boot = await apiClient.get('/campaign/bootstrap');
+    const roleId = userObj?.roleId || 'campaign_manager';
+    const roleObj = ROLES.find((r) => r.id === roleId) || ROLES[0];
+    setState((prev) => ({
+      ...prev,
+      ...boot,
+      authUser: userObj || prev.authUser,
+      roleId,
+      activeTab: roleObj.allowedTabs.includes(prev.activeTab) ? prev.activeTab : roleObj.allowedTabs[0],
+    }));
+  }, []);
+
+  const hydratePublicFromServer = useCallback(async () => {
+    try {
+      const pub = await apiClient.get('/public/bootstrap', { skipAuth: true });
+      setState((prev) => ({
+        ...prev,
+        config: { ...prev.config, ...pub.config },
+        publicCandidateProfile: pub.candidateProfile || CANDIDATE_PUBLIC_PROFILE,
+        publicFinanceSummary: pub.financeSummary || null,
+        publicConsentTextNe: pub.consentTextNe || CONSENT_TEXT_NE,
+        wards: pub.wards || [],
+        pollingStations: pub.pollingStations || [],
+        events: pub.events || [],
+        issues: pub.issues || [],
+      }));
+    } catch {
+      // ignore initial public fetch failure when offline
+    }
+  }, []);
+
+  // Register 401 handler & bootstrap Live API session on mount
+  useEffect(() => {
+    if (IS_DEMO_MODE) return;
+
+    setOnUnauthorized(() => {
+      setState((prev) => ({
+        ...prev,
+        authUser: null,
+        portalView: prev.portalView === 'public' ? 'public' : 'private',
+      }));
+    });
+
+    const token = getAuthToken();
+    if (token) {
+      (async () => {
+        try {
+          const me = await apiClient.get('/auth/me');
+          await hydrateCampaignFromServer(me.user);
+        } catch {
+          setAuthToken(null);
+          if (state.portalView === 'public') {
+            await hydratePublicFromServer();
+          }
+        }
+      })();
+    } else if (state.portalView === 'public') {
+      hydratePublicFromServer();
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Load public bootstrap whenever entering /public while unauthenticated in Live API mode
+  useEffect(() => {
+    if (IS_DEMO_MODE) return;
+    if (state.portalView === 'public' && !state.authUser) {
+      hydratePublicFromServer();
+    }
+  }, [state.portalView, state.authUser, hydratePublicFromServer]);
+
+  // Sync browser URL path only when navigation state actually changes
   useEffect(() => {
     const currentPath = window.location.pathname;
     const prev = prevRouteRef.current;
@@ -267,7 +429,6 @@ export function CampaignProvider({ children }) {
     };
 
     if (!routeChanged) {
-      // On initial load, only redirect if an unauthenticated user directly opens a protected /app/... path
       if (stripBase(currentPath).startsWith('/app') && !state.authUser) {
         window.history.replaceState({}, '', withBase('/login'));
       }
@@ -285,7 +446,6 @@ export function CampaignProvider({ children }) {
     isPopStateRef.current = false;
   }, [state.portalView, state.authUser, state.activeTab, state.platformSubTab]);
 
-  // Handle browser Back / Forward buttons
   useEffect(() => {
     const handlePopState = () => {
       isPopStateRef.current = true;
@@ -298,16 +458,6 @@ export function CampaignProvider({ children }) {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const notify = (message, tone = 'info') => {
-    setToast({ id: Date.now(), message, tone });
-  };
-
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(t);
-  }, [toast]);
-
   const activeRole = useMemo(
     () => ROLES.find((r) => r.id === state.roleId) || ROLES[0],
     [state.roleId]
@@ -319,7 +469,6 @@ export function CampaignProvider({ children }) {
   );
 
   const t = TRANSLATIONS[state.lang] || TRANSLATIONS.en;
-
   const currentActorName = state.lang === 'ne' ? activeRole.nameNe : activeRole.nameEn;
 
   const appendAudit = (prevLogs, action, record, actorOverride) => [
@@ -334,6 +483,11 @@ export function CampaignProvider({ children }) {
   ];
 
   const logAudit = (action, record) => {
+    if (!IS_DEMO_MODE) {
+      if (action === 'EXPORT_REPORT_PDF' || action === 'PRINT_REPORT_PDF') {
+        apiClient.post('/reports/pdf-audit', { action, record }).catch(() => {});
+      }
+    }
     setState((prev) => ({
       ...prev,
       auditLogs: appendAudit(prev.auditLogs, action, record),
@@ -343,6 +497,10 @@ export function CampaignProvider({ children }) {
   const setLang = (lang) => setState((prev) => ({ ...prev, lang }));
 
   const setRoleId = (roleId) => {
+    if (!IS_DEMO_MODE && state.authUser && state.authUser.roleId !== roleId) {
+      notify('Role is enforced by your authenticated account in Live API mode.', 'warning');
+      return;
+    }
     const nextRole = ROLES.find((r) => r.id === roleId) || ROLES[0];
     setState((prev) => ({
       ...prev,
@@ -363,13 +521,32 @@ export function CampaignProvider({ children }) {
   const setOfflineMode = (offlineMode) => setState((prev) => ({ ...prev, offlineMode }));
 
   const resetDemo = () => {
+    if (!IS_DEMO_MODE) {
+      if (state.authUser) {
+        hydrateCampaignFromServer(state.authUser).then(() => notify('Reloaded latest state from server.', 'info'));
+      }
+      return;
+    }
     const fresh = buildInitialState();
     setState(fresh);
     notify('Demo data restored to initial state.', 'success');
   };
 
   // F6: Update tole rating
-  const updateToleRating = (toleId, rating) => {
+  const updateToleRating = async (toleId, rating) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.patch(`/toles/${toleId}/rating`, { rating });
+        setState((prev) => ({
+          ...prev,
+          toles: prev.toles.map((tl) => (tl.id === toleId ? res.tole : tl)),
+        }));
+        notify(`Tole rating updated to "${rating}".`, 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to update tole rating.', 'error');
+      }
+      return;
+    }
     setState((prev) => {
       const target = prev.toles.find((tl) => tl.id === toleId);
       const nextToles = prev.toles.map((tl) =>
@@ -396,11 +573,25 @@ export function CampaignProvider({ children }) {
   };
 
   // F3: Assign turf (enforces max 25 volunteers per team)
-  const assignToleTurf = (toleId, turfTeamName, teamSize) => {
+  const assignToleTurf = async (toleId, turfTeamName, teamSize) => {
     const size = Number(teamSize);
     if (size < 1 || size > 25) {
       notify('Code of Conduct Rule: Door-to-door turf teams cannot exceed 25 volunteers.', 'error');
       return false;
+    }
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.patch(`/toles/${toleId}/turf`, { turfTeamName, teamSize: size });
+        setState((prev) => ({
+          ...prev,
+          toles: prev.toles.map((tl) => (tl.id === toleId ? res.tole : tl)),
+        }));
+        notify(`Turf "${turfTeamName}" (${size} volunteers) assigned.`, 'success');
+        return true;
+      } catch (err) {
+        notify(err.detail || 'Failed to assign turf.', 'error');
+        return false;
+      }
     }
     setState((prev) => ({
       ...prev,
@@ -417,7 +608,6 @@ export function CampaignProvider({ children }) {
     return true;
   };
 
-  // Apply a synced valid visit to tole aggregate counts
   const applyVisitToToles = (toles, visit) => {
     if (visit.isTraining) return toles;
     return toles.map((tl) => {
@@ -429,11 +619,12 @@ export function CampaignProvider({ children }) {
     });
   };
 
-  // F3 + F4 + F7: Record household visit (either online immediate sync or queued offline)
-  const recordVisit = ({ wardId, toleId, houseLabel, status, customTime }) => {
+  // F3 + F4 + F7: Record household visit
+  const recordVisit = async ({ wardId, toleId, houseLabel, status, customTime }) => {
     const timeStr = customTime || activeClock.time;
     const timestamp = `${activeClock.dateAd}T${timeStr}:00`;
     const isTraining = state.trainingMode;
+    const clientOfflineId = `OFF-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
     const visitObj = {
       id: `VIS-${Date.now().toString().slice(-5)}`,
@@ -442,11 +633,12 @@ export function CampaignProvider({ children }) {
       toleId,
       houseLabel: houseLabel.trim() || `HH-${Math.floor(100 + Math.random() * 899)}`,
       status,
-      volunteerId: activeRole.id === 'volunteer' ? 'VOL-01' : activeRole.id.toUpperCase(),
-      volunteerName: activeRole.id === 'volunteer' ? 'Asha Maharjan' : activeRole.nameEn,
+      volunteerId: state.authUser?.id || (activeRole.id === 'volunteer' ? 'VOL-01' : activeRole.id.toUpperCase()),
+      volunteerName: state.authUser?.nameEn || (activeRole.id === 'volunteer' ? 'Asha Maharjan' : activeRole.nameEn),
       timestamp,
       isTraining,
       synced: !state.offlineMode,
+      clientOfflineId,
     };
 
     if (state.offlineMode) {
@@ -459,6 +651,43 @@ export function CampaignProvider({ children }) {
         'info'
       );
       return { ok: true, queued: true };
+    }
+
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/visits', {
+          wardId,
+          toleId,
+          houseLabel: visitObj.houseLabel,
+          status,
+          timestamp,
+          isTraining,
+          clientOfflineId,
+        });
+        if (res.rejected) {
+          setState((prev) => ({
+            ...prev,
+            rejectedVisits: [res.rejectedVisit, ...prev.rejectedVisits],
+          }));
+          notify(`Rejected by Campaign Window Lock: ${res.reason}`, 'error');
+          return { ok: false, reason: res.reason };
+        }
+        setState((prev) => ({
+          ...prev,
+          visits: [res.visit, ...prev.visits],
+          toles: prev.toles.map((tl) => (tl.id === res.tole.id ? res.tole : tl)),
+        }));
+        notify(
+          isTraining
+            ? 'Training visit saved [TEST] — excluded from official coverage reports.'
+            : `Household visit recorded (${status}).`,
+          'success'
+        );
+        return { ok: true };
+      } catch (err) {
+        notify(err.detail || 'Failed to record visit.', 'error');
+        return { ok: false, reason: err.detail };
+      }
     }
 
     if (!isTraining) {
@@ -490,17 +719,48 @@ export function CampaignProvider({ children }) {
     }));
     notify(
       isTraining
-        ? `Training visit saved [TEST] — excluded from official coverage reports.`
+        ? 'Training visit saved [TEST] — excluded from official coverage reports.'
         : `Household visit recorded (${status}).`,
       'success'
     );
     return { ok: true };
   };
 
-  // F4 + F7 + F9 + F10: Sync offline queue + propagate device deletions
-  const syncOfflineQueue = () => {
+  // F4 + F7 + F9 + F10: Sync offline queue
+  const syncOfflineQueue = async () => {
     if (state.offlineMode) {
       notify('Turn off Offline Mode to connect and sync.', 'warning');
+      return;
+    }
+
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/sync', {
+          queuedVisits: state.offlineQueue.map((item) => ({
+            wardId: item.wardId,
+            toleId: item.toleId,
+            houseLabel: item.houseLabel,
+            status: item.status,
+            timestamp: item.timestamp,
+            isTraining: Boolean(item.isTraining),
+            clientOfflineId: item.clientOfflineId || item.id,
+          })),
+        });
+        setState((prev) => ({
+          ...prev,
+          visits: [...(res.accepted || []), ...prev.visits],
+          rejectedVisits: [...(res.rejected || []), ...prev.rejectedVisits],
+          toles: res.updatedToles || prev.toles,
+          offlineQueue: [],
+          pendingDeviceWipes: [],
+          volunteers: prev.volunteers.map((v) =>
+            v.status === 'deactivated' ? { ...v, devicePendingWipe: false } : v
+          ),
+        }));
+        notify('Offline sync completed. Window validation & device wipes processed.', 'success');
+      } catch (err) {
+        notify(err.detail || 'Offline sync failed.', 'error');
+      }
       return;
     }
 
@@ -546,7 +806,28 @@ export function CampaignProvider({ children }) {
   };
 
   // Log anonymous civic issue
-  const addIssue = ({ wardId, toleId, topicEn, topicNe, summaryEn, priority = 'normal' }) => {
+  const addIssue = async ({ wardId, toleId, topicEn, topicNe, summaryEn, priority = 'normal' }) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/issues', {
+          wardId,
+          toleId,
+          topicEn,
+          topicNe: topicNe || topicEn,
+          summaryEn,
+          priority,
+        });
+        setState((prev) => ({
+          ...prev,
+          issues: [res.issue, ...prev.issues],
+        }));
+        notify('Ground issue logged to ward triage queue.', 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to log issue.', 'error');
+      }
+      return;
+    }
+
     setState((prev) => {
       const wardObj = prev.wards.find((w) => w.id === wardId);
       const next = {
@@ -582,7 +863,20 @@ export function CampaignProvider({ children }) {
     notify('Ground issue logged to ward triage queue.', 'success');
   };
 
-  const updateIssueCase = (issueId, patch) => {
+  const updateIssueCase = async (issueId, patch) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.patch(`/issues/${issueId}`, patch);
+        setState((prev) => ({
+          ...prev,
+          issues: prev.issues.map((iss) => (iss.id === issueId ? res.issue : iss)),
+        }));
+        notify(`Updated ${issueId}.`, 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to update issue.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       issues: prev.issues.map((iss) => (iss.id === issueId ? { ...iss, ...patch } : iss)),
@@ -595,8 +889,21 @@ export function CampaignProvider({ children }) {
     notify(`Updated ${issueId}.`, 'success');
   };
 
-  const addIssueNote = (issueId, text) => {
+  const addIssueNote = async (issueId, text) => {
     if (!text?.trim()) return;
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post(`/issues/${issueId}/notes`, { text: text.trim() });
+        setState((prev) => ({
+          ...prev,
+          issues: prev.issues.map((iss) => (iss.id === issueId ? res.issue : iss)),
+        }));
+        notify('Field resolution note added.', 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to add note.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       issues: prev.issues.map((iss) =>
@@ -620,7 +927,20 @@ export function CampaignProvider({ children }) {
     notify('Field resolution note added.', 'success');
   };
 
-  const incrementIssueCount = (issueId) => {
+  const incrementIssueCount = async (issueId) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post(`/issues/${issueId}/mention`, {});
+        setState((prev) => ({
+          ...prev,
+          issues: prev.issues.map((iss) => (iss.id === issueId ? res.issue : iss)),
+        }));
+        notify('Recorded +1 household mention for this issue.', 'info');
+      } catch (err) {
+        notify(err.detail || 'Failed to update mention count.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       issues: prev.issues.map((iss) =>
@@ -631,10 +951,32 @@ export function CampaignProvider({ children }) {
   };
 
   // F5 + F9: Add follow-up with Nepali consent
-  const addFollowUp = ({ name, phone, wardId, toleId, topic, consentGiven, consentTextNe }) => {
+  const addFollowUp = async ({ name, phone, wardId, toleId, topic, consentGiven, consentTextNe }) => {
     if (!consentGiven) {
       notify('Resident consent in Nepali is mandatory before recording follow-up contact details.', 'error');
       return false;
+    }
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/follow-ups', {
+          name,
+          phone,
+          wardId,
+          toleId,
+          topic,
+          consentGiven: true,
+          consentTextNe,
+        });
+        setState((prev) => ({
+          ...prev,
+          followUps: [res.followUp, ...prev.followUps],
+        }));
+        notify('Follow-up saved with timestamped Nepali consent record.', 'success');
+        return true;
+      } catch (err) {
+        notify(err.detail || 'Failed to save follow-up.', 'error');
+        return false;
+      }
     }
     setState((prev) => ({
       ...prev,
@@ -659,7 +1001,19 @@ export function CampaignProvider({ children }) {
     return true;
   };
 
-  const updateFollowUpStatus = (id, status) => {
+  const updateFollowUpStatus = async (id, status) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.patch(`/follow-ups/${id}`, { status });
+        setState((prev) => ({
+          ...prev,
+          followUps: prev.followUps.map((f) => (f.id === id ? res.followUp : f)),
+        }));
+      } catch (err) {
+        notify(err.detail || 'Failed to update follow-up status.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       followUps: prev.followUps.map((f) => (f.id === id ? { ...f, status } : f)),
@@ -667,7 +1021,23 @@ export function CampaignProvider({ children }) {
   };
 
   // F9: Delete follow-up on request & propagate wipe to field devices
-  const deleteFollowUpOnRequest = (id) => {
+  const deleteFollowUpOnRequest = async (id) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.del(`/follow-ups/${id}`);
+        setState((prev) => ({
+          ...prev,
+          followUps: prev.followUps.filter((f) => f.id !== id),
+          pendingDeviceWipes: res.deviceWipe
+            ? [res.deviceWipe, ...prev.pendingDeviceWipes]
+            : prev.pendingDeviceWipes,
+        }));
+        notify('Record erased & queued for removal from all field devices at next sync.', 'warning');
+      } catch (err) {
+        notify(err.detail || 'Failed to erase follow-up.', 'error');
+      }
+      return;
+    }
     setState((prev) => {
       const target = prev.followUps.find((f) => f.id === id);
       return {
@@ -692,8 +1062,29 @@ export function CampaignProvider({ children }) {
     notify('Record erased & queued for removal from all field devices at next sync.', 'warning');
   };
 
-  // F9: 30-day post-results bulk erasure of voter, visit & follow-up data
-  const executePostResultsErasure = () => {
+  // F9: 30-day post-results bulk erasure
+  const executePostResultsErasure = async () => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/admin/post-results-erasure', {});
+        setState((prev) => ({
+          ...prev,
+          voters: [],
+          visits: [],
+          offlineQueue: [],
+          rejectedVisits: [],
+          followUps: [],
+          toles: prev.toles.map((tl) => ({ ...tl, met: 0, notHome: 0, doNotVisit: 0 })),
+          pendingDeviceWipes: res.deviceWipe
+            ? [res.deviceWipe, ...prev.pendingDeviceWipes]
+            : prev.pendingDeviceWipes,
+        }));
+        notify('30-day post-results data erasure executed. Only anonymized finance, issue & audit summaries remain.', 'success');
+      } catch (err) {
+        notify(err.detail || 'Erasure failed.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       voters: [],
@@ -721,7 +1112,27 @@ export function CampaignProvider({ children }) {
   };
 
   // F8: Add finance transaction
-  const addTransaction = (tx) => {
+  const addTransaction = async (tx) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/finance/transactions', {
+          ...tx,
+          amount: Number(tx.amount),
+        });
+        setState((prev) => ({
+          ...prev,
+          transactions: [res.transaction, ...prev.transactions],
+        }));
+        if (res.cashViolationAlert) {
+          notify('COMPLIANCE ALERT: Cash support above NPR 25,000 must go through the campaign bank account!', 'error');
+        } else {
+          notify('Transaction recorded in ledger.', 'success');
+        }
+      } catch (err) {
+        notify(err.detail || 'Failed to add transaction.', 'error');
+      }
+      return;
+    }
     setState((prev) => {
       const nextTx = {
         ...tx,
@@ -746,8 +1157,24 @@ export function CampaignProvider({ children }) {
     }
   };
 
-  // F13: Add Paid Online Ad (links to finance export)
-  const addPaidAd = (ad) => {
+  // F13: Add Paid Online Ad
+  const addPaidAd = async (ad) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/finance/ads', {
+          ...ad,
+          cost: Number(ad.cost),
+        });
+        setState((prev) => ({
+          ...prev,
+          ads: [res.ad, ...prev.ads],
+        }));
+        notify('Paid online ad registered and included in Finance limit & export.', 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to add paid ad.', 'error');
+      }
+      return;
+    }
     setState((prev) => {
       const nextAd = {
         ...ad,
@@ -768,8 +1195,25 @@ export function CampaignProvider({ children }) {
     notify('Paid online ad registered and included in Finance limit & export.', 'success');
   };
 
-  // F12: Add Event (strictly blocked outside 17-day window or inside 48h silence period)
-  const addEvent = (evt) => {
+  // F12: Add Event
+  const addEvent = async (evt) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/events', {
+          ...evt,
+          headcount: Number(evt.headcount),
+        });
+        setState((prev) => ({
+          ...prev,
+          events: [res.event, ...prev.events],
+        }));
+        notify('Campaign event scheduled inside valid campaign window.', 'success');
+        return { ok: true };
+      } catch (err) {
+        notify(err.detail || 'Event blocked.', 'error');
+        return { ok: false, reason: err.detail };
+      }
+    }
     const check = isTimestampAllowedInWindow(`${evt.date}T${evt.time || '10:00'}:00`, state.config.electionDateAd);
     if (!check.ok) {
       notify(`Event Blocked: ${check.reason}`, 'error');
@@ -791,8 +1235,21 @@ export function CampaignProvider({ children }) {
     return { ok: true };
   };
 
-  // F14: Send Volunteer Notice (active volunteers only, never voters)
-  const sendVolunteerNotice = (message, channel) => {
+  // F14: Send Volunteer Notice
+  const sendVolunteerNotice = async (message, channel) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/notices', { message, channel });
+        setState((prev) => ({
+          ...prev,
+          notices: [res.notice, ...prev.notices],
+        }));
+        notify(`Notice dispatched to ${res.notice.recipientsCount} active volunteers via ${channel}.`, 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to send notice.', 'error');
+      }
+      return;
+    }
     const activeCount = state.volunteers.filter((v) => v.status === 'active').length;
     setState((prev) => ({
       ...prev,
@@ -816,7 +1273,20 @@ export function CampaignProvider({ children }) {
   };
 
   // F10: Volunteers management
-  const addVolunteer = ({ name, phone, wardId, turfName }) => {
+  const addVolunteer = async ({ name, phone, wardId, turfName }) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/volunteers', { name, phone, wardId, turfName });
+        setState((prev) => ({
+          ...prev,
+          volunteers: [res.volunteer, ...prev.volunteers],
+        }));
+        notify(`Volunteer "${name}" onboarded.`, 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to onboard volunteer.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       volunteers: [
@@ -837,7 +1307,23 @@ export function CampaignProvider({ children }) {
     notify(`Volunteer "${name}" onboarded.`, 'success');
   };
 
-  const toggleVolunteerStatus = (volId) => {
+  const toggleVolunteerStatus = async (volId) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post(`/volunteers/${volId}/toggle-status`, {});
+        setState((prev) => ({
+          ...prev,
+          volunteers: prev.volunteers.map((v) => (v.id === volId ? res.volunteer : v)),
+          pendingDeviceWipes: res.deviceWipe
+            ? [res.deviceWipe, ...prev.pendingDeviceWipes]
+            : prev.pendingDeviceWipes,
+        }));
+        notify('Volunteer status updated.', 'info');
+      } catch (err) {
+        notify(err.detail || 'Failed to toggle volunteer status.', 'error');
+      }
+      return;
+    }
     setState((prev) => {
       const target = prev.volunteers.find((v) => v.id === volId);
       const nextStatus = target?.status === 'active' ? 'deactivated' : 'active';
@@ -873,7 +1359,24 @@ export function CampaignProvider({ children }) {
   };
 
   // F15: Polling desk updates
-  const updateStationReport = (stationId, turnoutReported, status, counts) => {
+  const updateStationReport = async (stationId, turnoutReported, status, counts) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.patch(`/polling-stations/${stationId}/report`, {
+          turnoutReported: Number(turnoutReported),
+          status,
+          counts,
+        });
+        setState((prev) => ({
+          ...prev,
+          pollingStations: prev.pollingStations.map((ps) => (ps.id === stationId ? res.pollingStation : ps)),
+        }));
+        notify('Polling station report updated.', 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to update polling station report.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       pollingStations: prev.pollingStations.map((ps) =>
@@ -891,10 +1394,25 @@ export function CampaignProvider({ children }) {
     notify('Polling station report updated.', 'success');
   };
 
-  const updateStationTallies = (stationId, nextCounts) => {
+  const updateStationTallies = async (stationId, nextCounts) => {
     const sanitized = Object.fromEntries(
       Object.entries(nextCounts || {}).map(([k, v]) => [k, Math.max(0, Number(v) || 0)])
     );
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.patch(`/polling-stations/${stationId}/tallies`, {
+          counts: sanitized,
+        });
+        setState((prev) => ({
+          ...prev,
+          pollingStations: prev.pollingStations.map((ps) => (ps.id === stationId ? res.pollingStation : ps)),
+        }));
+        notify('7-position ballot tallies saved.', 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to update tallies.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       pollingStations: prev.pollingStations.map((ps) =>
@@ -909,7 +1427,20 @@ export function CampaignProvider({ children }) {
     notify('7-position ballot tallies saved.', 'success');
   };
 
-  const updateStationAgent = (stationId, patch) => {
+  const updateStationAgent = async (stationId, patch) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.patch(`/polling-stations/${stationId}/agent`, patch);
+        setState((prev) => ({
+          ...prev,
+          pollingStations: prev.pollingStations.map((ps) => (ps.id === stationId ? res.pollingStation : ps)),
+        }));
+        notify('Polling agent roster updated.', 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to update polling agent.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       pollingStations: prev.pollingStations.map((ps) =>
@@ -924,7 +1455,20 @@ export function CampaignProvider({ children }) {
     notify('Polling agent roster updated.', 'success');
   };
 
-  const addIncident = ({ stationId, wardId, severity, title }) => {
+  const addIncident = async ({ stationId, wardId, severity, title }) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/incidents', { stationId, wardId, severity, title });
+        setState((prev) => ({
+          ...prev,
+          incidents: [res.incident, ...prev.incidents],
+        }));
+        notify('Polling incident logged for observer/legal dispatch.', 'warning');
+      } catch (err) {
+        notify(err.detail || 'Failed to log incident.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       incidents: [
@@ -945,7 +1489,19 @@ export function CampaignProvider({ children }) {
     notify('Polling incident logged for observer/legal dispatch.', 'warning');
   };
 
-  const updateIncidentStatus = (id, status) => {
+  const updateIncidentStatus = async (id, status) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.patch(`/incidents/${id}`, { status });
+        setState((prev) => ({
+          ...prev,
+          incidents: prev.incidents.map((i) => (i.id === id ? res.incident : i)),
+        }));
+      } catch (err) {
+        notify(err.detail || 'Failed to update incident status.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       incidents: prev.incidents.map((i) => (i.id === id ? { ...i, status } : i)),
@@ -953,7 +1509,17 @@ export function CampaignProvider({ children }) {
   };
 
   // F1: Campaign Setup update
-  const updateCampaignConfig = (patch) => {
+  const updateCampaignConfig = async (patch) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.patch('/campaign/config', patch);
+        setState((prev) => ({ ...prev, config: res.config }));
+        notify('Campaign configuration saved.', 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to save campaign config.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       config: { ...prev.config, ...patch },
@@ -962,7 +1528,24 @@ export function CampaignProvider({ children }) {
     notify('Campaign configuration saved.', 'success');
   };
 
-  const addWardOrTole = ({ wardId, nameEn, nameNe, householdsEst, lng, lat }) => {
+  const addWardOrTole = async ({ wardId, nameEn, nameNe, householdsEst, lng, lat }) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/toles', {
+          wardId,
+          nameEn,
+          nameNe: nameNe || nameEn,
+          householdsEst: Number(householdsEst) || 150,
+          lng: Number.isFinite(Number(lng)) && String(lng).trim() !== '' ? Number(lng) : null,
+          lat: Number.isFinite(Number(lat)) && String(lat).trim() !== '' ? Number(lat) : null,
+        });
+        setState((prev) => ({ ...prev, toles: [...prev.toles, res.tole] }));
+        notify(`New tole "${nameEn}" added to campaign map.`, 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to add tole.', 'error');
+      }
+      return;
+    }
     setState((prev) => {
       const idx = prev.toles.length;
       const col = idx % 3;
@@ -1016,7 +1599,29 @@ export function CampaignProvider({ children }) {
     notify(`New tole "${nameEn}" added to campaign map.`, 'success');
   };
 
-  const importVoterRollCsv = (csvText) => {
+  const importVoterRollCsv = async (csvText) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/voters/import-csv', { csvText });
+        setState((prev) => ({
+          ...prev,
+          voters: [...prev.voters, ...(res.voters || [])],
+        }));
+        const strippedMsg =
+          res.strippedColumns?.length > 0
+            ? ` Stripped PII columns: ${res.strippedColumns.join(', ')}.`
+            : '';
+        notify(
+          `Imported ${res.addedCount} voter record(s) into station finder.${strippedMsg}`,
+          res.strippedColumns?.length > 0 ? 'warning' : 'success'
+        );
+        return res;
+      } catch (err) {
+        notify(err.detail || 'CSV import failed.', 'error');
+        return { ok: false, reason: err.detail };
+      }
+    }
+
     const res = parseSanitizedVoterCsv(csvText, state.wards, state.pollingStations);
     if (!res.ok) {
       notify(res.reason, 'error');
@@ -1054,7 +1659,30 @@ export function CampaignProvider({ children }) {
     return { ...res, addedCount };
   };
 
-  const importGeoJsonToles = (rawGeoJson, { replaceExisting = false } = {}) => {
+  const importGeoJsonToles = async (rawGeoJson, { replaceExisting = false } = {}) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        let geoObj = rawGeoJson;
+        if (typeof rawGeoJson === 'string') geoObj = JSON.parse(rawGeoJson);
+        const res = await apiClient.post('/toles/import-geojson', {
+          geojson: geoObj,
+          replaceExisting,
+        });
+        setState((prev) => ({
+          ...prev,
+          toles: replaceExisting ? res.toles : [...prev.toles, ...res.toles],
+        }));
+        notify(
+          `${replaceExisting ? 'Replaced map with' : 'Imported'} ${res.toles.length} GeoJSON tole boundary(ies).`,
+          'success'
+        );
+        return res;
+      } catch (err) {
+        notify(err.detail || 'GeoJSON import failed.', 'error');
+        return { ok: false, reason: err.detail };
+      }
+    }
+
     const res = parseGeoJsonToles(rawGeoJson, state.wards, {
       ratedDate: activeClock.dateAd,
       ratedBy: activeRole.nameEn,
@@ -1082,7 +1710,22 @@ export function CampaignProvider({ children }) {
   };
 
   // F11: Update 2084 vote target
-  const updateWardTarget = (wardId, target2084Votes) => {
+  const updateWardTarget = async (wardId, target2084Votes) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.patch(`/wards/${wardId}/target`, {
+          target2084Votes: Number(target2084Votes),
+        });
+        setState((prev) => ({
+          ...prev,
+          wards: prev.wards.map((w) => (w.id === wardId ? res.ward : w)),
+        }));
+        notify('2084 vote target updated.', 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to update vote target.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       wards: prev.wards.map((w) =>
@@ -1093,7 +1736,17 @@ export function CampaignProvider({ children }) {
     notify('2084 vote target updated.', 'success');
   };
 
-  const triggerManualBackup = () => {
+  const triggerManualBackup = async () => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/admin/backup', {});
+        setState((prev) => ({ ...prev, config: res.config }));
+        notify('Encrypted campaign snapshot created & restore checksum verified.', 'success');
+      } catch (err) {
+        notify(err.detail || 'Backup trigger failed.', 'error');
+      }
+      return;
+    }
     const ts = `${activeClock.dateAd}T${activeClock.time}:00Z`;
     setState((prev) => ({
       ...prev,
@@ -1103,13 +1756,12 @@ export function CampaignProvider({ children }) {
     notify('Encrypted campaign snapshot created & restore checksum verified.', 'success');
   };
 
-  // Computed metrics per spec
+  // Computed metrics
   const metrics = useMemo(() => {
     const totalEst = state.toles.reduce((s, tl) => s + tl.householdsEst, 0);
     const totalMet = state.toles.reduce((s, tl) => s + tl.met, 0);
     const coveragePct = totalEst > 0 ? Math.round((totalMet / totalEst) * 1000) / 10 : 0;
 
-    // Spending per candidate post (transactions + paid online ads)
     const spendByPost = {
       Mayor: 0,
       'Deputy Mayor': 0,
@@ -1144,11 +1796,19 @@ export function CampaignProvider({ children }) {
       }
     }
 
-    const mayorLimitPct = Math.round((spendByPost.Mayor / state.config.mayorLimit) * 1000) / 10;
-    const deputyLimitPct = Math.round((spendByPost['Deputy Mayor'] / state.config.mayorLimit) * 1000) / 10;
-    const wardLimitPct = Math.round((spendByPost['Ward Chair'] / state.config.wardLimit) * 1000) / 10;
+    const mayorLimitPct =
+      state.publicFinanceSummary && !state.authUser
+        ? state.publicFinanceSummary.mayorLimitPct
+        : Math.round((spendByPost.Mayor / (state.config.mayorLimit || 450000)) * 1000) / 10;
+    const deputyLimitPct =
+      Math.round((spendByPost['Deputy Mayor'] / (state.config.mayorLimit || 450000)) * 1000) / 10;
+    const wardLimitPct =
+      Math.round((spendByPost['Ward Chair'] / (state.config.wardLimit || 200000)) * 1000) / 10;
 
-    // Priority order: contested -> strong -> weak; lowest coverage first within each
+    if (state.publicFinanceSummary && !state.authUser) {
+      totalAdsSpend = state.publicFinanceSummary.totalAdsSpend;
+    }
+
     const ratingRank = { contested: 0, strong: 1, weak: 2 };
     const priorityToles = [...state.toles]
       .map((tl) => ({
@@ -1179,13 +1839,52 @@ export function CampaignProvider({ children }) {
       openFollowUpsCount: state.followUps.filter((f) => f.status !== 'resolved').length,
       activeVolunteersCount: state.volunteers.filter((v) => v.status === 'active').length,
     };
-  }, [state.toles, state.transactions, state.ads, state.config, state.followUps, state.volunteers]);
+  }, [state.toles, state.transactions, state.ads, state.config, state.followUps, state.volunteers, state.publicFinanceSummary, state.authUser]);
 
   const setPortalView = (portalView) => setState((prev) => ({ ...prev, portalView }));
   const setPlatformSubTab = (platformSubTab) => setState((prev) => ({ ...prev, platformSubTab }));
 
-  const loginWithAccount = (account, otpVerified = true) => {
+  const loginWithCredentials = async (email, password, otpCode = '') => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post(
+          '/auth/login',
+          { email: email.trim(), password, otpCode: otpCode.trim() },
+          { skipAuth: true }
+        );
+        setAuthToken(res.accessToken);
+        await hydrateCampaignFromServer(res.user);
+        notify(`Signed in as ${res.user.nameEn}`, 'success');
+        return { ok: true };
+      } catch (err) {
+        if (err.status === 403 && err.code === 'PLATFORM_DISABLED') {
+          setState((prev) => ({ ...prev, portalView: 'platform' }));
+        }
+        return {
+          ok: false,
+          requires2FA: err.code === '2FA_REQUIRED' || Boolean(err.extra?.requires2FA),
+          reason: err.detail || 'Authentication failed.',
+        };
+      }
+    }
+
+    const acc = DEMO_ACCOUNTS.find(
+      (a) => a.email.toLowerCase() === email.trim().toLowerCase() && a.password === password
+    );
+    if (!acc) {
+      return { ok: false, reason: 'Invalid email or password. Use a Demo Login button or valid demo credentials.' };
+    }
+    if (acc.requires2FA && otpCode.trim().length < 4) {
+      return { ok: false, requires2FA: true, account: acc, reason: 'Enter the 6-digit 2FA verification code (demo code: 208401).' };
+    }
+    return loginWithAccount(acc, true);
+  };
+
+  const loginWithAccount = async (account, otpVerified = true) => {
     if (!account) return { ok: false, reason: 'Account not found' };
+    if (!IS_DEMO_MODE) {
+      return loginWithCredentials(account.email, account.password, account.requires2FA ? '208401' : '');
+    }
     if (account.portal === 'platform' && !PLATFORM_CONSOLE_ENABLED) {
       setState((prev) => ({ ...prev, portalView: 'platform' }));
       notify('Platform panel is locked for operator only. The developer will enable this later.', 'warning');
@@ -1224,32 +1923,42 @@ export function CampaignProvider({ children }) {
     return { ok: true };
   };
 
-  const loginWithCredentials = (email, password, otpCode = '') => {
-    const acc = DEMO_ACCOUNTS.find(
-      (a) => a.email.toLowerCase() === email.trim().toLowerCase() && a.password === password
-    );
-    if (!acc) {
-      return { ok: false, reason: 'Invalid email or password. Use a Demo Login button or valid demo credentials.' };
-    }
-    if (acc.requires2FA && otpCode.trim().length < 4) {
-      return { ok: false, requires2FA: true, account: acc, reason: 'Enter the 6-digit 2FA verification code (demo code: 208401).' };
-    }
-    return loginWithAccount(acc, true);
-  };
-
-  const logout = () => {
+  const logout = async () => {
     const prevEmail = state.authUser?.email || 'user';
+    if (!IS_DEMO_MODE) {
+      try {
+        await apiClient.post('/auth/logout', {});
+      } catch {
+        // ignore logout network errors
+      }
+      setAuthToken(null);
+    }
     setState((prev) => ({
       ...prev,
       authUser: null,
       portalView: 'private',
-      auditLogs: appendAudit(prev.auditLogs, 'USER_SIGN_OUT', `${prevEmail} signed out`),
+      auditLogs: IS_DEMO_MODE ? appendAudit(prev.auditLogs, 'USER_SIGN_OUT', `${prevEmail} signed out`) : prev.auditLogs,
     }));
     notify('Signed out securely. Local session cleared.', 'info');
   };
 
-  // Platform Admin: Provision new customer tenant
-  const createPlatformTenant = ({ campaignName, customerType, localLevel, levelTier, province, contactName, contactEmail, planId }) => {
+  // Platform Admin actions (Live API when !IS_DEMO_MODE)
+  const createPlatformTenant = async (payload) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/platform/tenants', payload);
+        setState((prev) => ({
+          ...prev,
+          platformTenants: [res.tenant, ...prev.platformTenants],
+          platformInvoices: [res.invoice, ...prev.platformInvoices],
+        }));
+        notify(`Provisioned isolated tenant ${res.tenant.id} and generated invoice ${res.invoice.id}.`, 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to provision tenant.', 'error');
+      }
+      return;
+    }
+    const { campaignName, customerType, localLevel, levelTier, province, contactName, contactEmail, planId } = payload;
     const plan = state.platformPlans.find((p) => p.id === planId) || state.platformPlans[1];
     const nextNum = state.platformTenants.length + 1;
     const newId = `CMP-${localLevel.slice(0, 3).toUpperCase()}-2084-0${nextNum}`;
@@ -1299,7 +2008,20 @@ export function CampaignProvider({ children }) {
     notify(`Provisioned isolated tenant ${newId} and generated invoice ${newInv.id}.`, 'success');
   };
 
-  const toggleTenantStatus = (tenantId) => {
+  const toggleTenantStatus = async (tenantId) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post(`/platform/tenants/${tenantId}/toggle-status`, {});
+        setState((prev) => ({
+          ...prev,
+          platformTenants: prev.platformTenants.map((tn) => (tn.id === tenantId ? res.tenant : tn)),
+        }));
+        notify(`Tenant ${tenantId} status updated.`, 'info');
+      } catch (err) {
+        notify(err.detail || 'Failed to update tenant status.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       platformTenants: prev.platformTenants.map((tn) =>
@@ -1312,7 +2034,20 @@ export function CampaignProvider({ children }) {
     notify(`Tenant ${tenantId} status updated.`, 'info');
   };
 
-  const topUpTenantSms = (tenantId, extraSms = 2000) => {
+  const topUpTenantSms = async (tenantId, extraSms = 2000) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post(`/platform/tenants/${tenantId}/sms-topup?extra_sms=${extraSms}`, {});
+        setState((prev) => ({
+          ...prev,
+          platformTenants: prev.platformTenants.map((tn) => (tn.id === tenantId ? res.tenant : tn)),
+        }));
+        notify(`Added +${extraSms.toLocaleString()} SMS credits to ${tenantId}.`, 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to top up SMS.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       platformTenants: prev.platformTenants.map((tn) =>
@@ -1323,7 +2058,20 @@ export function CampaignProvider({ children }) {
     notify(`Added +${extraSms.toLocaleString()} SMS credits to ${tenantId}.`, 'success');
   };
 
-  const markInvoicePaid = (invoiceId, method = 'ConnectIPS') => {
+  const markInvoicePaid = async (invoiceId, method = 'ConnectIPS') => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post(`/platform/invoices/${invoiceId}/mark-paid`, { method });
+        setState((prev) => ({
+          ...prev,
+          platformInvoices: prev.platformInvoices.map((inv) => (inv.id === invoiceId ? res.invoice : inv)),
+        }));
+        notify(`Invoice ${invoiceId} marked Paid.`, 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to mark invoice paid.', 'error');
+      }
+      return;
+    }
     setState((prev) => {
       const target = prev.platformInvoices.find((inv) => inv.id === invoiceId);
       return {
@@ -1344,7 +2092,26 @@ export function CampaignProvider({ children }) {
     notify(`Invoice ${invoiceId} marked Paid.`, 'success');
   };
 
-  const createPlatformInvoice = ({ tenantId, planName, period, amountNpr, method }) => {
+  const createPlatformInvoice = async ({ tenantId, planName, period, amountNpr, method }) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/platform/invoices', {
+          tenantId,
+          planName,
+          period,
+          amountNpr: Number(amountNpr),
+          method,
+        });
+        setState((prev) => ({
+          ...prev,
+          platformInvoices: [res.invoice, ...prev.platformInvoices],
+        }));
+        notify(`Issued invoice ${res.invoice.id}.`, 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to create invoice.', 'error');
+      }
+      return;
+    }
     const tenant = state.platformTenants.find((tn) => tn.id === tenantId);
     if (!tenant) return;
     const inv = {
@@ -1367,7 +2134,20 @@ export function CampaignProvider({ children }) {
     notify(`Issued invoice ${inv.id} to ${tenant.campaignName}.`, 'success');
   };
 
-  const updateTenantPlan = (tenantId, newPlanId) => {
+  const updateTenantPlan = async (tenantId, newPlanId) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.patch(`/platform/tenants/${tenantId}`, { planId: newPlanId });
+        setState((prev) => ({
+          ...prev,
+          platformTenants: prev.platformTenants.map((tn) => (tn.id === tenantId ? res.tenant : tn)),
+        }));
+        notify(`Tenant ${tenantId} plan updated.`, 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to change plan.', 'error');
+      }
+      return;
+    }
     const plan = state.platformPlans.find((p) => p.id === newPlanId);
     if (!plan) return;
     setState((prev) => ({
@@ -1388,7 +2168,20 @@ export function CampaignProvider({ children }) {
     notify(`Tenant ${tenantId} switched to ${plan.nameEn}.`, 'success');
   };
 
-  const updateTenantDetails = (tenantId, patch) => {
+  const updateTenantDetails = async (tenantId, patch) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.patch(`/platform/tenants/${tenantId}`, patch);
+        setState((prev) => ({
+          ...prev,
+          platformTenants: prev.platformTenants.map((tn) => (tn.id === tenantId ? res.tenant : tn)),
+        }));
+        notify(`Saved configuration for ${tenantId}.`, 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to update tenant.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       platformTenants: prev.platformTenants.map((tn) =>
@@ -1399,7 +2192,20 @@ export function CampaignProvider({ children }) {
     notify(`Saved configuration for ${tenantId}.`, 'success');
   };
 
-  const runTenantBackup = (tenantId) => {
+  const runTenantBackup = async (tenantId) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post(`/platform/tenants/${tenantId}/backup`, {});
+        setState((prev) => ({
+          ...prev,
+          platformTenants: prev.platformTenants.map((tn) => (tn.id === tenantId ? res.tenant : tn)),
+        }));
+        notify(`Encrypted backup & restore checksum verified for ${tenantId}.`, 'success');
+      } catch (err) {
+        notify(err.detail || 'Tenant backup failed.', 'error');
+      }
+      return;
+    }
     const ts = `${activeClock.dateAd} ${activeClock.time}`;
     setState((prev) => ({
       ...prev,
@@ -1411,7 +2217,20 @@ export function CampaignProvider({ children }) {
     notify(`Encrypted backup & restore checksum verified for ${tenantId}.`, 'success');
   };
 
-  const sendInvoiceReminder = (invoiceId) => {
+  const sendInvoiceReminder = async (invoiceId) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post(`/platform/invoices/${invoiceId}/remind`, {});
+        setState((prev) => ({
+          ...prev,
+          platformInvoices: prev.platformInvoices.map((inv) => (inv.id === invoiceId ? res.invoice : inv)),
+        }));
+        notify(`Payment reminder dispatched for ${invoiceId}.`, 'info');
+      } catch (err) {
+        notify(err.detail || 'Reminder failed.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       platformInvoices: prev.platformInvoices.map((inv) =>
@@ -1422,7 +2241,20 @@ export function CampaignProvider({ children }) {
     notify(`Payment reminder dispatched for ${invoiceId}.`, 'info');
   };
 
-  const voidInvoice = (invoiceId) => {
+  const voidInvoice = async (invoiceId) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post(`/platform/invoices/${invoiceId}/void`, {});
+        setState((prev) => ({
+          ...prev,
+          platformInvoices: prev.platformInvoices.map((inv) => (inv.id === invoiceId ? res.invoice : inv)),
+        }));
+        notify(`Invoice ${invoiceId} voided.`, 'warning');
+      } catch (err) {
+        notify(err.detail || 'Failed to void invoice.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       platformInvoices: prev.platformInvoices.map((inv) =>
@@ -1433,7 +2265,20 @@ export function CampaignProvider({ children }) {
     notify(`Invoice ${invoiceId} voided.`, 'warning');
   };
 
-  const updatePlanDetails = (planId, patch) => {
+  const updatePlanDetails = async (planId, patch) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.patch(`/platform/plans/${planId}`, patch);
+        setState((prev) => ({
+          ...prev,
+          platformPlans: prev.platformPlans.map((p) => (p.id === planId ? res.plan : p)),
+        }));
+        notify(`Updated subscription plan ${planId}.`, 'success');
+      } catch (err) {
+        notify(err.detail || 'Failed to update plan.', 'error');
+      }
+      return;
+    }
     setState((prev) => ({
       ...prev,
       platformPlans: prev.platformPlans.map((p) => (p.id === planId ? { ...p, ...patch } : p)),
@@ -1447,6 +2292,7 @@ export function CampaignProvider({ children }) {
       value={{
         state,
         t,
+        isDemoMode: IS_DEMO_MODE,
         activeRole,
         activeClock,
         metrics,

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { AlertTriangle, Download, CheckCircle2, XCircle, Search } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 import { formatNPR } from '../utils/bsDate';
+import { apiRequest } from '../api/client';
 
 const CATEGORIES = [
   'Publicity & Print',
@@ -13,7 +14,7 @@ const CATEGORIES = [
 ];
 
 export default function FinanceScreen() {
-  const { state, t, metrics, addTransaction, addPaidAd, logAudit, notify } = useCampaign();
+  const { state, t, isDemoMode, metrics, addTransaction, addPaidAd, logAudit, notify } = useCampaign();
   const lang = state.lang;
   const ft = t.finance;
 
@@ -97,7 +98,24 @@ export default function FinanceScreen() {
     setAdCost('');
   };
 
-  const handleExportCsv = () => {
+  const handleExportCsv = async () => {
+    if (!isDemoMode) {
+      try {
+        const res = await apiRequest('/finance/export.csv', { rawResponse: true });
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `campaign_finance_${state.config.campaignId}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        notify('Campaign expense CSV exported and logged.', 'success');
+      } catch (err) {
+        notify(err.detail || 'CSV export failed.', 'error');
+      }
+      return;
+    }
+
     const rows = [
       ['ID', 'Source', 'Type', 'Post', 'Category/Platform', 'Party/Description', 'Method', 'Amount_NPR', 'Receipt_ID', 'Date'],
       ...state.transactions.map((tx) => [

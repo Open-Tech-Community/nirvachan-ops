@@ -2,9 +2,10 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Search, MapPin, Lock, Printer, X } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 import { formatDualDate } from '../utils/bsDate';
+import { apiClient } from '../api/client';
 
 export default function VoterLookupScreen() {
-  const { state, t, activeRole, logAudit } = useCampaign();
+  const { state, t, isDemoMode, activeRole, logAudit } = useCampaign();
   const lang = state.lang;
   const vt = t.voters;
 
@@ -48,13 +49,21 @@ export default function VoterLookupScreen() {
     const trimmed = val.trim();
     if (trimmed.length >= 3 && trimmed !== lastLoggedQuery) {
       setLastLoggedQuery(trimmed);
-      logAudit('VOTER_LOOKUP_SEARCH', `Query "${trimmed}" (${wardFilter})`);
+      if (!isDemoMode) {
+        apiClient.get(`/voters?wardId=${encodeURIComponent(wardFilter)}&q=${encodeURIComponent(trimmed)}`).catch(() => {});
+      } else {
+        logAudit('VOTER_LOOKUP_SEARCH', `Query "${trimmed}" (${wardFilter})`);
+      }
     }
   };
 
   const handlePrintSlip = () => {
     if (!slipVoter) return;
-    logAudit('PRINT_VOTER_SLIP', `Voter ${slipVoter.voterNumber} (${slipVoter.wardId})`);
+    if (!isDemoMode) {
+      apiClient.post(`/voters/${slipVoter.id}/slip-audit`, {}).catch(() => {});
+    } else {
+      logAudit('PRINT_VOTER_SLIP', `Voter ${slipVoter.voterNumber} (${slipVoter.wardId})`);
+    }
     document.body.classList.add('printing-voter-slip');
     window.print();
   };
