@@ -20,6 +20,7 @@ function getCoverageFill(pct) {
 export default function WardMapScreen() {
   const { state, t, activeRole, updateToleRating, assignToleTurf } = useCampaign();
   const lang = state.lang;
+  const mt = t.map;
 
   const [wardFilter, setWardFilter] = useState(
     activeRole.wardRestricted ? activeRole.assignedWardId : 'ALL'
@@ -94,7 +95,7 @@ export default function WardMapScreen() {
               viewType === 'map' ? 'bg-white text-[#111315] shadow-2xs' : 'text-[#5b6168]'
             }`}
           >
-            OSM Vector Map
+            {mt.osmVectorTab}
           </button>
           <button
             type="button"
@@ -103,7 +104,7 @@ export default function WardMapScreen() {
               viewType === 'schematic' ? 'bg-white text-[#111315] shadow-2xs' : 'text-[#5b6168]'
             }`}
           >
-            Schematic SVG
+            {mt.schematicTab}
           </button>
           <button
             type="button"
@@ -112,7 +113,7 @@ export default function WardMapScreen() {
               viewType === 'walksheet' ? 'bg-white text-[#111315] shadow-2xs' : 'text-[#5b6168]'
             }`}
           >
-            Walk Sheet Table
+            {mt.walkSheetTab}
           </button>
         </div>
 
@@ -124,7 +125,7 @@ export default function WardMapScreen() {
             onChange={(e) => setWardFilter(e.target.value)}
             className="text-xs font-medium px-2.5 py-1.5 rounded border border-[#d4d2c9] bg-white disabled:bg-[#f4f3ef]"
           >
-            {!activeRole.wardRestricted && <option value="ALL">All Wards (1–6)</option>}
+            {!activeRole.wardRestricted && <option value="ALL">{mt.allWardsRange}</option>}
             {state.wards.map((w) => (
               <option key={w.id} value={w.id}>
                 {lang === 'ne' ? w.nameNe : w.nameEn}
@@ -138,7 +139,7 @@ export default function WardMapScreen() {
             onChange={(e) => setRatingFilter(e.target.value)}
             className="text-xs font-medium px-2.5 py-1.5 rounded border border-[#d4d2c9] bg-white"
           >
-            <option value="ALL">All Tole Ratings</option>
+            <option value="ALL">{mt.allRatings}</option>
             <option value="contested">{t.ratings.contested}</option>
             <option value="strong">{t.ratings.strong}</option>
             <option value="weak">{t.ratings.weak}</option>
@@ -153,7 +154,7 @@ export default function WardMapScreen() {
                   mapMode === 'rating' ? 'bg-[#19232f] text-white' : 'bg-white text-[#5b6168]'
                 }`}
               >
-                By Rating
+                {mt.byRating}
               </button>
               <button
                 type="button"
@@ -162,7 +163,7 @@ export default function WardMapScreen() {
                   mapMode === 'coverage' ? 'bg-[#19232f] text-white' : 'bg-white text-[#5b6168]'
                 }`}
               >
-                By Coverage
+                {mt.byCoverage}
               </button>
             </div>
           ) : (
@@ -171,7 +172,7 @@ export default function WardMapScreen() {
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#d4d2c9] bg-white hover:bg-[#faf9f5] text-xs font-semibold cursor-pointer"
             >
-              <Printer className="w-3.5 h-3.5" /> Print Walk Sheet
+              <Printer className="w-3.5 h-3.5" /> {mt.printWalkSheet}
             </button>
           )}
         </div>
@@ -183,14 +184,14 @@ export default function WardMapScreen() {
             <table className="w-full text-left text-xs">
               <thead className="bg-[#faf9f5] text-[#666b70] border-b border-[#e5e3dc]">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Ward / Tole</th>
-                  <th className="px-4 py-2.5 font-medium">Rating</th>
-                  <th className="px-4 py-2.5 font-medium">Assigned Turf (≤25)</th>
-                  <th className="px-4 py-2.5 font-medium">Est. HH</th>
-                  <th className="px-4 py-2.5 font-medium">Met</th>
-                  <th className="px-4 py-2.5 font-medium">Not Home</th>
-                  <th className="px-4 py-2.5 font-medium">Do Not Visit</th>
-                  <th className="px-4 py-2.5 font-medium text-right">Remaining</th>
+                  <th className="px-4 py-2.5 font-medium">{mt.wardTole}</th>
+                  <th className="px-4 py-2.5 font-medium">{mt.rating}</th>
+                  <th className="px-4 py-2.5 font-medium">{mt.assignedTurf}</th>
+                  <th className="px-4 py-2.5 font-medium">{mt.estHH}</th>
+                  <th className="px-4 py-2.5 font-medium">{t.visitStatuses.met}</th>
+                  <th className="px-4 py-2.5 font-medium">{mt.notHome}</th>
+                  <th className="px-4 py-2.5 font-medium">{mt.doNotVisit}</th>
+                  <th className="px-4 py-2.5 font-medium text-right">{mt.remaining}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eceae3]">
@@ -231,7 +232,7 @@ export default function WardMapScreen() {
               <Suspense
                 fallback={
                   <div className="h-[500px] flex items-center justify-center bg-[#faf9f5] border border-[#e5e3dc] rounded text-xs text-[#666b70]">
-                    Loading OpenStreetMap vector map…
+                    {mt.loadingMap}
                   </div>
                 }
               >
@@ -245,6 +246,7 @@ export default function WardMapScreen() {
                   mapMode={mapMode}
                   lang={lang}
                   ratingsDict={t.ratings}
+                  mapStrings={mt}
                   ratingColors={RATING_COLORS}
                   getCoverageFill={getCoverageFill}
                   offlineMode={state.offlineMode}
@@ -320,7 +322,7 @@ export default function WardMapScreen() {
                     {lang === 'ne' ? selectedTole.nameNe : selectedTole.nameEn}
                   </h3>
                   <p className="text-xs text-[#666b70]">
-                    Updated by {selectedTole.ratedBy} ({selectedTole.ratedDate})
+                    {mt.updatedBy} {selectedTole.ratedBy} ({selectedTole.ratedDate})
                   </p>
                   {Array.isArray(selectedTole.geoCenter) && (
                     <p className="text-[11px] font-mono text-[#666b70] mt-0.5">
@@ -335,21 +337,21 @@ export default function WardMapScreen() {
 
               <div className="grid grid-cols-2 gap-2.5 text-xs">
                 <div className="bg-[#faf9f5] border border-[#e5e3dc] rounded p-2.5">
-                  <p className="text-[#666b70]">Reached</p>
+                  <p className="text-[#666b70]">{t.overview.reached}</p>
                   <p className="text-lg font-semibold text-[#111315] font-mono">{selectedCovPct}%</p>
                   <p className="text-[11px] text-[#666b70]">
-                    {selectedTole.met} / {selectedTole.householdsEst} houses
+                    {selectedTole.met} / {selectedTole.householdsEst} {t.common.households}
                   </p>
                 </div>
                 <div className="bg-[#faf9f5] border border-[#e5e3dc] rounded p-2.5">
-                  <p className="text-[#666b70]">Other Visits</p>
-                  <p className="text-[#181a1c] font-medium mt-0.5">Not Home: {selectedTole.notHome}</p>
-                  <p className="text-[#9e1b24] font-medium">Do Not Visit: {selectedTole.doNotVisit}</p>
+                  <p className="text-[#666b70]">{mt.otherVisits}</p>
+                  <p className="text-[#181a1c] font-medium mt-0.5">{mt.notHome}: {selectedTole.notHome}</p>
+                  <p className="text-[#9e1b24] font-medium">{mt.doNotVisit}: {selectedTole.doNotVisit}</p>
                 </div>
               </div>
 
               <div className="space-y-2 pt-2 border-t border-[#eceae3]">
-                <label className="block text-xs font-semibold text-[#181a1c]">Coordinator Area Rating</label>
+                <label className="block text-xs font-semibold text-[#181a1c]">{mt.areaRating}</label>
                 <div className="grid grid-cols-3 gap-2">
                   {['contested', 'strong', 'weak'].map((r) => (
                     <button
@@ -371,7 +373,7 @@ export default function WardMapScreen() {
 
               <div className="space-y-2 pt-2 border-t border-[#eceae3]">
                 <label className="block text-xs font-semibold text-[#181a1c]">
-                  Assign Walk Team (Max 25 per Team)
+                  {mt.assignWalkTeam}
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -403,12 +405,12 @@ export default function WardMapScreen() {
                   }
                   className="w-full py-2 rounded bg-[#19232f] hover:bg-[#101720] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
                 >
-                  <Users className="w-3.5 h-3.5 inline mr-1.5" /> Save Team Assignment
+                  <Users className="w-3.5 h-3.5 inline mr-1.5" /> {mt.saveTeamBtn}
                 </button>
               </div>
 
               <div className="pt-2 border-t border-[#eceae3]">
-                <p className="text-xs font-semibold text-[#181a1c] mb-1.5">Ward Polling Stations</p>
+                <p className="text-xs font-semibold text-[#181a1c] mb-1.5">{mt.wardPollingStations}</p>
                 <div className="space-y-1.5">
                   {state.pollingStations
                     .filter((ps) => ps.wardId === selectedTole.wardId)

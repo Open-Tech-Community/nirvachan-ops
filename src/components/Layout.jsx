@@ -149,7 +149,7 @@ export default function Layout({ children }) {
         >
           <span className="inline-flex items-center gap-1.5">
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            Test & Role Switcher
+            {t.layout.testRoleSwitcher}
           </span>
           {simOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
         </button>
@@ -157,7 +157,7 @@ export default function Layout({ children }) {
         {simOpen && (
           <div className="space-y-2 pt-1 text-[11px]">
             <div>
-              <label className="block text-[#7e8b9b] mb-0.5">Preview Role</label>
+              <label className="block text-[#7e8b9b] mb-0.5">{t.layout.previewRole}</label>
               <select
                 aria-label="Active Role"
                 value={state.roleId}
@@ -173,7 +173,7 @@ export default function Layout({ children }) {
             </div>
 
             <div>
-              <label className="block text-[#7e8b9b] mb-0.5">Clock Scenario</label>
+              <label className="block text-[#7e8b9b] mb-0.5">{t.layout.clockScenario}</label>
               <select
                 aria-label="Campaign Clock Scenario"
                 value={state.clockId}
@@ -197,7 +197,7 @@ export default function Layout({ children }) {
                 }`}
               >
                 <FlaskConical className="w-3 h-3" />
-                {state.trainingMode ? 'Practice ON' : 'Practice'}
+                {state.trainingMode ? t.layout.practiceOn : t.layout.practice}
               </button>
               <button
                 type="button"
@@ -207,7 +207,7 @@ export default function Layout({ children }) {
                 }`}
               >
                 {state.offlineMode ? <WifiOff className="w-3 h-3" /> : <Wifi className="w-3 h-3" />}
-                {state.offlineMode ? 'Offline' : 'Online'}
+                {state.offlineMode ? t.common.offline : t.common.online}
               </button>
             </div>
 
@@ -216,7 +216,7 @@ export default function Layout({ children }) {
               onClick={resetDemo}
               className="w-full py-1.5 rounded bg-white/5 hover:bg-white/10 text-[#9aa8b8] flex items-center justify-center gap-1 cursor-pointer"
             >
-              <RotateCcw className="w-3 h-3" /> Reset Demo Data
+              <RotateCcw className="w-3 h-3" /> {t.layout.resetDemoData}
             </button>
           </div>
         )}
@@ -232,7 +232,7 @@ export default function Layout({ children }) {
           <button
             type="button"
             onClick={logout}
-            title="Sign Out"
+            title={t.common.signOut}
             className="p-1.5 rounded bg-white/5 hover:bg-[#9e1b24] text-[#b5c0cd] hover:text-white transition cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -264,7 +264,7 @@ export default function Layout({ children }) {
               type="button"
               onClick={() => setMobileNavOpen(true)}
               className="lg:hidden p-1.5 rounded border border-[#dedcd4] text-[#181a1c] cursor-pointer"
-              aria-label="Open navigation"
+              aria-label={t.layout.openNavigation}
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -303,7 +303,7 @@ export default function Layout({ children }) {
                 }`}
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                {state.offlineMode ? 'Offline' : `${t.syncNow} (${pendingCount})`}
+                {state.offlineMode ? t.common.offline : `${t.syncNow} (${pendingCount})`}
               </button>
             )}
 
@@ -313,7 +313,7 @@ export default function Layout({ children }) {
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[#dcdad2] bg-white hover:bg-[#faf9f6] text-xs font-medium text-[#2d3136] cursor-pointer"
             >
               <Globe className="w-3.5 h-3.5 text-[#156f4b]" />
-              Public Website
+              {t.common.publicWebsite}
             </button>
 
             <button
@@ -332,12 +332,14 @@ export default function Layout({ children }) {
           <div className="px-4 sm:px-6 pt-3 flex flex-wrap gap-2">
             {state.trainingMode && (
               <div className="flex-1 min-w-[240px] bg-[#fdf5e6] border border-[#ebd7b0] text-[#6b420b] px-3 py-2 rounded text-xs">
-                <strong>Practice Mode is ON:</strong> Test entries are marked <code>[TEST]</code> and kept out of ward coverage totals.
+                <strong>{t.layout.practiceBannerTitle}</strong> {t.layout.practiceBannerBody}
               </div>
             )}
             {state.offlineMode && (
               <div className="flex-1 min-w-[240px] bg-[#fdf2f2] border border-[#f2c4c4] text-[#82141c] px-3 py-2 rounded text-xs">
-                <strong>Working Offline:</strong> Field logs are saved on this device ({state.offlineQueue.length} waiting) and will validate when synced.
+                <strong>{t.layout.offlineBannerTitle}</strong> {t.layout.offlineBannerBodyStart}
+                {state.offlineQueue.length}
+                {t.layout.offlineBannerBodyEnd}
               </div>
             )}
           </div>

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Lock, Languages, CheckCircle2, ArrowRight, MapPin } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Lock, Languages, CheckCircle2, ArrowRight, MapPin, Search } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 import { CANDIDATE_PUBLIC_PROFILE, CONSENT_TEXT_NE } from '../data/demoData';
 import { formatDualDate, formatNPR } from '../utils/bsDate';
@@ -12,10 +12,12 @@ const STATUS_LABEL = {
 };
 
 export default function PublicCandidateSite() {
-  const { state, metrics, setLang, setPortalView, addIssue, addFollowUp } = useCampaign();
+  const { state, t, metrics, setLang, setPortalView, addIssue, addFollowUp } = useCampaign();
   const lang = state.lang;
   const profile = CANDIDATE_PUBLIC_PROFILE;
+  const ps = t.publicSite;
 
+  const [stationQuery, setStationQuery] = useState('');
   const [selectedWardId, setSelectedWardId] = useState('W3');
   const [issueText, setIssueText] = useState('');
   const [wantFollowUp, setWantFollowUp] = useState(false);
@@ -23,6 +25,20 @@ export default function PublicCandidateSite() {
   const [residentPhone, setResidentPhone] = useState('');
   const [consentChecked, setConsentChecked] = useState(false);
   const [submittedNote, setSubmittedNote] = useState('');
+
+  const stationMatches = useMemo(() => {
+    const q = stationQuery.trim();
+    if (q.length < 2) return [];
+    const lower = q.toLowerCase();
+    return state.voters
+      .filter(
+        (v) =>
+          v.nameEn.toLowerCase().includes(lower) ||
+          v.nameNe.includes(q) ||
+          v.voterNumber.includes(q)
+      )
+      .slice(0, 6);
+  }, [stationQuery, state.voters]);
 
   const handlePublicSubmit = (e) => {
     e.preventDefault();
@@ -105,7 +121,7 @@ export default function PublicCandidateSite() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#19232f] hover:bg-[#101720] text-white text-xs font-medium cursor-pointer"
             >
               <Lock className="w-3 h-3" />
-              {state.authUser ? 'Team Desk' : 'Staff Login'}
+              {state.authUser ? ps.teamDesk : ps.staffLogin}
             </button>
           </div>
         </div>
@@ -263,22 +279,62 @@ export default function PublicCandidateSite() {
 
           <div className="bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-3 text-xs">
             <h3 className="text-sm font-semibold text-[#111315] border-b border-[#eceae3] pb-2">
+              {ps.stationFinderTitle}
+            </h3>
+            <p className="text-[#666b70]">{ps.stationFinderSubtitle}</p>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#767b80] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={stationQuery}
+                onChange={(e) => setStationQuery(e.target.value)}
+                placeholder={ps.stationFinderPh}
+                className="w-full pl-8 pr-3 py-2 text-xs border border-[#d4d2c9] rounded bg-[#faf9f5] focus:bg-white focus:outline-none focus:border-[#19232f]"
+              />
+            </div>
+            {stationQuery.trim().length < 2 ? (
+              <p className="text-[11px] text-[#666b70]">{ps.stationFinderMinHint}</p>
+            ) : stationMatches.length === 0 ? (
+              <p className="text-[11px] text-[#666b70]">{t.voters.noMatch} "{stationQuery}".</p>
+            ) : (
+              <div className="divide-y divide-[#eceae3] border border-[#e5e3dc] rounded">
+                {stationMatches.map((v) => {
+                  const st = state.pollingStations.find((p) => p.id === v.pollingStationId);
+                  return (
+                    <div key={v.id} className="p-2.5 flex items-center justify-between gap-2 bg-[#faf9f5]">
+                      <div>
+                        <p className="font-semibold text-[#111315]">{lang === 'ne' ? v.nameNe : v.nameEn}</p>
+                        <p className="text-[11px] font-mono text-[#666b70]">{v.voterNumber} · {v.wardId}</p>
+                      </div>
+                      <span className="text-right font-medium text-[#155739] flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 shrink-0" />
+                        {st ? `${st.code} · ${lang === 'ne' ? st.nameNe : st.nameEn}` : v.pollingStationId}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-3 text-xs">
+            <h3 className="text-sm font-semibold text-[#111315] border-b border-[#eceae3] pb-2">
               {lang === 'ne' ? 'खर्च र विज्ञापन पारदर्शिता' : 'Campaign Spending & Ad Disclosures'}
             </h3>
             <div className="grid grid-cols-2 gap-4 py-1">
               <div>
-                <p className="text-[#666b70]">Mayor Limit Used</p>
+                <p className="text-[#666b70]">{ps.mayorLimitUsed}</p>
                 <p className="text-xl font-semibold font-mono text-[#111315]">{metrics.mayorLimitPct}%</p>
-                <p className="text-[11px] text-[#666b70]">Ceiling: {formatNPR(state.config.mayorLimit, lang)}</p>
+                <p className="text-[11px] text-[#666b70]">{t.finance.ceiling}: {formatNPR(state.config.mayorLimit, lang)}</p>
               </div>
               <div>
-                <p className="text-[#666b70]">Paid Online Ads</p>
+                <p className="text-[#666b70]">{ps.paidOnlineAds}</p>
                 <p className="text-xl font-semibold font-mono text-[#111315]">{formatNPR(metrics.totalAdsSpend, lang)}</p>
-                <p className="text-[11px] text-[#666b70]">{state.ads.length} disclosed ads</p>
+                <p className="text-[11px] text-[#666b70]">{state.ads.length} {ps.disclosedAds}</p>
               </div>
             </div>
             <p className="text-[11px] text-[#666b70] pt-2 border-t border-[#eceae3]">
-              We never send bulk automated messages to voters, never record who you plan to vote for, and erase resident contact details 30 days after election results.
+              {ps.privacyCommit}
             </p>
           </div>
         </div>
@@ -290,7 +346,7 @@ export default function PublicCandidateSite() {
                 {lang === 'ne' ? 'तपाईंको टोलको समस्या पठाउनुहोस्' : 'Report a Neighborhood Issue'}
               </h3>
               <p className="text-xs text-[#666b70] mt-0.5">
-                Goes directly to the ward coordinator. Leave your name out if you prefer to stay anonymous.
+                {ps.reportSubtitle}
               </p>
             </div>
 
@@ -302,7 +358,7 @@ export default function PublicCandidateSite() {
             )}
 
             <div>
-              <label className="block text-xs font-medium text-[#2d3136] mb-1">Ward</label>
+              <label className="block text-xs font-medium text-[#2d3136] mb-1">{t.common.ward}</label>
               <select
                 value={selectedWardId}
                 onChange={(e) => setSelectedWardId(e.target.value)}
@@ -318,14 +374,14 @@ export default function PublicCandidateSite() {
 
             <div>
               <label className="block text-xs font-medium text-[#2d3136] mb-1">
-                What needs fixing in your tole?
+                {ps.whatNeedsFixing}
               </label>
               <textarea
                 rows={3}
                 required
                 value={issueText}
                 onChange={(e) => setIssueText(e.target.value)}
-                placeholder="e.g., Drinking water valve leak near Nagaon north tap..."
+                placeholder={ps.issuePh}
                 className="w-full px-3 py-2 text-xs border border-[#d4d2c9] rounded bg-white focus:outline-none focus:border-[#19232f]"
               />
             </div>
@@ -337,7 +393,7 @@ export default function PublicCandidateSite() {
                 onChange={(e) => setWantFollowUp(e.target.checked)}
                 className="rounded border-[#d4d2c9]"
               />
-              I want the ward coordinator to call or follow up with me
+              {ps.wantFollowUp}
             </label>
 
             {wantFollowUp && (
@@ -346,7 +402,7 @@ export default function PublicCandidateSite() {
                   <input
                     type="text"
                     required
-                    placeholder="Your Name"
+                    placeholder={ps.yourNamePh}
                     value={residentName}
                     onChange={(e) => setResidentName(e.target.value)}
                     className="px-3 py-2 text-xs border border-[#d4d2c9] rounded bg-white"
@@ -354,7 +410,7 @@ export default function PublicCandidateSite() {
                   <input
                     type="text"
                     required
-                    placeholder="Phone Number"
+                    placeholder={ps.yourPhonePh}
                     value={residentPhone}
                     onChange={(e) => setResidentPhone(e.target.value)}
                     className="px-3 py-2 text-xs border border-[#d4d2c9] rounded bg-white"
@@ -371,7 +427,7 @@ export default function PublicCandidateSite() {
                     onChange={(e) => setConsentChecked(e.target.checked)}
                     className="mt-0.5 rounded border-[#d4d2c9]"
                   />
-                  <span>I consent to follow-up contact and 30-day post-results deletion.</span>
+                  <span>{ps.consentLabel}</span>
                 </label>
               </div>
             )}
@@ -380,7 +436,7 @@ export default function PublicCandidateSite() {
               type="submit"
               className="w-full py-2.5 rounded bg-[#156f4b] hover:bg-[#115a3c] text-white text-xs font-semibold cursor-pointer"
             >
-              Send to Ward Desk
+              {ps.sendBtn}
             </button>
           </form>
         </div>

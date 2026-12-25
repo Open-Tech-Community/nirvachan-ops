@@ -56,3 +56,26 @@
 .btn-crimson:hover {
   background-color: #82141c;
 }
+
+@media print {
+  body.printing-voter-slip * {
+    visibility: hidden;
+  }
+  body.printing-voter-slip .voter-slip-printable,
+  body.printing-voter-slip .voter-slip-printable * {
+    visibility: visible;
+  }
+  body.printing-voter-slip .voter-slip-printable {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: 560px;
+    margin: 24px auto;
+    border: 1.5px solid #111315;
+    box-shadow: none;
+  }
+  body.printing-voter-slip .no-print {
+    display: none !important;
+  }
+}

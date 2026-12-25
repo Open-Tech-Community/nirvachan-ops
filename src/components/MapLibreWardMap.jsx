@@ -119,6 +119,7 @@ export default function MapLibreWardMap({
   mapMode,
   lang,
   ratingsDict,
+  mapStrings,
   ratingColors,
   getCoverageFill,
   offlineMode,
@@ -502,8 +503,8 @@ export default function MapLibreWardMap({
   if (webglError) {
     return (
       <div className="h-[480px] flex flex-col items-center justify-center bg-[#faf9f5] border border-[#e5e3dc] rounded text-center p-6 text-xs text-[#5b6168]">
-        <p className="font-semibold text-[#111315] mb-1">WebGL is unavailable in this browser</p>
-        <p>Switch to the Schematic SVG tab above to inspect and assign ward toles.</p>
+        <p className="font-semibold text-[#111315] mb-1">{mapStrings?.webglUnavailable || 'WebGL is unavailable in this browser'}</p>
+        <p>{mapStrings?.webglHint || 'Switch to the Schematic SVG tab above to inspect and assign ward toles.'}</p>
       </div>
     );
   }
@@ -517,7 +518,7 @@ export default function MapLibreWardMap({
         {!effectiveOffline ? (
           <div className="inline-flex items-center bg-white/95 backdrop-blur-xs border border-[#d4d2c9] rounded shadow-2xs overflow-hidden text-[11px] font-medium">
             <span className="px-2 py-1 text-[#5b6168] border-r border-[#eceae3] inline-flex items-center gap-1">
-              <Layers className="w-3 h-3" /> OSM Vector
+              <Layers className="w-3 h-3" /> {mapStrings?.osmVectorLabel || 'OSM Vector'}
             </span>
             {Object.entries(VECTOR_STYLES).map(([key, cfg]) => (
               <button
@@ -528,21 +529,23 @@ export default function MapLibreWardMap({
                   styleKey === key ? 'bg-[#19232f] text-white' : 'text-[#2d3136] hover:bg-[#faf9f5]'
                 }`}
               >
-                {cfg.label}
+                {key === 'positron' ? (mapStrings?.civicLight || cfg.label) : (mapStrings?.osmStreets || cfg.label)}
               </button>
             ))}
           </div>
         ) : (
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#fdf5e6]/95 border border-[#ebd7b0] text-[#78490c] text-[11px] font-semibold shadow-2xs">
             <WifiOff className="w-3 h-3" />
-            {offlineMode ? 'Offline GeoJSON (Zero tile requests)' : 'Tile server unreachable · Offline GeoJSON'}
+            {offlineMode
+              ? (mapStrings?.offlineGeoJson || 'Offline GeoJSON (Zero tile requests)')
+              : (mapStrings?.tileUnreachable || 'Tile server unreachable · Offline GeoJSON')}
             {tileFallback && !offlineMode && (
               <button
                 type="button"
                 onClick={() => setTileFallback(false)}
                 className="ml-1 underline cursor-pointer"
               >
-                Retry
+                {mapStrings?.retry || 'Retry'}
               </button>
             )}
           </div>
@@ -553,7 +556,7 @@ export default function MapLibreWardMap({
           onClick={handleFitBounds}
           className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white/95 border border-[#d4d2c9] text-[#181a1c] hover:bg-white text-[11px] font-medium shadow-2xs cursor-pointer"
         >
-          <LocateFixed className="w-3 h-3" /> Fit Ward
+          <LocateFixed className="w-3 h-3" /> {mapStrings?.fitWard || 'Fit Ward'}
         </button>
 
         <button
@@ -565,7 +568,7 @@ export default function MapLibreWardMap({
               : 'bg-white/95 text-[#2d3136] border-[#d4d2c9]'
           }`}
         >
-          <AlertTriangle className="w-3 h-3" /> Issues ({issues.length})
+          <AlertTriangle className="w-3 h-3" /> {mapStrings?.issuesBtn || 'Issues'} ({issues.length})
         </button>
 
         <button
@@ -577,7 +580,7 @@ export default function MapLibreWardMap({
               : 'bg-white/95 text-[#2d3136] border-[#d4d2c9]'
           }`}
         >
-          <Calendar className="w-3 h-3" /> Events ({events.length})
+          <Calendar className="w-3 h-3" /> {mapStrings?.eventsBtn || 'Events'} ({events.length})
         </button>
       </div>
 

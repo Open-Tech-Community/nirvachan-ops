@@ -46,7 +46,7 @@ export default function OverviewScreen() {
           <p className="text-2xl font-semibold text-[#111315] font-mono mt-1 tabular-nums">
             {activeClock.daysToPolling > 0 ? activeClock.daysToPolling : 0}
             <span className="text-xs font-sans font-normal text-[#666b70] ml-1.5">
-              {activeClock.daysToPolling === 0 ? 'Polling Day' : 'days'}
+              {activeClock.daysToPolling === 0 ? t.common.pollingDay : t.common.days}
             </span>
           </p>
           <p className="text-[11px] text-[#666b70] mt-1">{formatDualDate(state.config.electionDateAd, lang)}</p>
@@ -58,19 +58,19 @@ export default function OverviewScreen() {
             {metrics.coveragePct}%
           </p>
           <p className="text-[11px] text-[#666b70] mt-1 font-mono">
-            {metrics.totalMet.toLocaleString()} / {metrics.totalEst.toLocaleString()} households
+            {metrics.totalMet.toLocaleString()} / {metrics.totalEst.toLocaleString()} {t.common.households}
           </p>
         </div>
 
         <div className="p-4">
-          <p className="text-[11px] font-medium text-[#666b70]">Open Ground Issues</p>
+          <p className="text-[11px] font-medium text-[#666b70]">{t.overview.openGroundIssues}</p>
           <p className="text-2xl font-semibold text-[#111315] font-mono mt-1 tabular-nums">
             {urgentIssues.length}
             <span className="text-xs font-sans font-normal text-[#666b70] ml-1.5">
-              ({urgentIssues.filter((i) => i.priority === 'urgent').length} urgent)
+              ({urgentIssues.filter((i) => i.priority === 'urgent').length} {t.overview.urgent})
             </span>
           </p>
-          <p className="text-[11px] text-[#666b70] mt-1">{metrics.openFollowUpsCount} resident follow-ups</p>
+          <p className="text-[11px] text-[#666b70] mt-1">{metrics.openFollowUpsCount} {t.overview.residentFollowUps}</p>
         </div>
 
         <div className="p-4">
@@ -83,7 +83,7 @@ export default function OverviewScreen() {
             {metrics.mayorLimitPct}%
           </p>
           <p className="text-[11px] text-[#666b70] mt-1">
-            Left: {formatNPR(Math.max(0, state.config.mayorLimit - metrics.spendByPost.Mayor), lang)}
+            {t.common.left}: {formatNPR(Math.max(0, state.config.mayorLimit - metrics.spendByPost.Mayor), lang)}
           </p>
         </div>
       </div>
@@ -94,9 +94,9 @@ export default function OverviewScreen() {
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>
-              {metrics.missingReceipts > 0 && `${metrics.missingReceipts} expense missing a receipt. `}
+              {metrics.missingReceipts > 0 && `${metrics.missingReceipts} ${t.overview.missingReceiptAlert} `}
               {metrics.cashAlerts.length > 0 &&
-                `${metrics.cashAlerts.length} cash contribution over NPR 25,000 must be moved to the campaign bank account.`}
+                `${metrics.cashAlerts.length} ${t.overview.cashAlert}`}
             </span>
           </div>
           {activeRole.allowedTabs.includes('finance') && (
@@ -105,7 +105,7 @@ export default function OverviewScreen() {
               onClick={() => setActiveTab('finance')}
               className="font-semibold underline cursor-pointer"
             >
-              Fix in Finance
+              {t.overview.fixInFinance}
             </button>
           )}
         </div>
@@ -126,7 +126,7 @@ export default function OverviewScreen() {
                 onClick={() => setActiveTab('map')}
                 className="inline-flex items-center gap-1 text-xs font-medium text-[#162a45] hover:underline cursor-pointer"
               >
-                Walk Sheets <ArrowRight className="w-3.5 h-3.5" />
+                {t.overview.walkSheets} <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
@@ -135,11 +135,11 @@ export default function OverviewScreen() {
             <table className="w-full text-left text-xs">
               <thead className="bg-[#faf9f5] text-[#666b70] border-b border-[#e5e3dc]">
                 <tr>
-                  <th className="px-4 py-2 font-medium">Tole</th>
-                  <th className="px-4 py-2 font-medium">Status</th>
-                  <th className="px-4 py-2 font-medium">Reached</th>
-                  <th className="px-4 py-2 font-medium">Team Assigned</th>
-                  <th className="px-4 py-2 font-medium text-right">Left</th>
+                  <th className="px-4 py-2 font-medium">{t.overview.tole}</th>
+                  <th className="px-4 py-2 font-medium">{t.common.status}</th>
+                  <th className="px-4 py-2 font-medium">{t.overview.reached}</th>
+                  <th className="px-4 py-2 font-medium">{t.overview.teamAssigned}</th>
+                  <th className="px-4 py-2 font-medium text-right">{t.common.left}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eceae3]">
@@ -178,14 +178,14 @@ export default function OverviewScreen() {
         <div className="lg:col-span-5 space-y-6">
           <div className="bg-white border border-[#e5e3dc] rounded-lg overflow-hidden">
             <div className="px-4 py-3 border-b border-[#eceae3] flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#111315]">Ground Issues Being Worked</h2>
+              <h2 className="text-sm font-semibold text-[#111315]">{t.overview.groundIssuesWorked}</h2>
               {activeRole.allowedTabs.includes('issues') && (
                 <button
                   type="button"
                   onClick={() => setActiveTab('issues')}
                   className="inline-flex items-center gap-1 text-xs font-medium text-[#162a45] hover:underline cursor-pointer"
                 >
-                  Open Desk <ArrowRight className="w-3.5 h-3.5" />
+                  {t.overview.openDesk} <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
@@ -197,7 +197,7 @@ export default function OverviewScreen() {
                       {iss.wardId} · {lang === 'ne' ? iss.topicNe : iss.topicEn}
                     </span>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-medium ${ISSUE_BADGE[iss.status]}`}>
-                      {iss.status}
+                      {t.issues.stages[iss.status] || iss.status}
                     </span>
                   </div>
                   <p className="text-[#4a4f55] line-clamp-2">{iss.summaryEn}</p>
@@ -211,7 +211,7 @@ export default function OverviewScreen() {
 
           <div className="bg-white border border-[#e5e3dc] rounded-lg overflow-hidden">
             <div className="px-4 py-3 border-b border-[#eceae3]">
-              <h2 className="text-sm font-semibold text-[#111315]">2022 Margin & 2084 Targets</h2>
+              <h2 className="text-sm font-semibold text-[#111315]">{t.overview.marginTargetsTitle}</h2>
             </div>
             <div className="divide-y divide-[#eceae3]">
               {visibleWards.map((w) => (
@@ -242,7 +242,7 @@ export default function OverviewScreen() {
                           }}
                           className="px-2 py-0.5 bg-[#19232f] text-white rounded text-[11px] cursor-pointer"
                         >
-                          Save
+                          {t.common.save}
                         </button>
                       </div>
                     ) : (
@@ -259,7 +259,7 @@ export default function OverviewScreen() {
                             }}
                             className="text-[11px] text-[#666b70] hover:text-[#111315] underline cursor-pointer"
                           >
-                            Edit
+                            {t.common.edit}
                           </button>
                         )}
                       </div>

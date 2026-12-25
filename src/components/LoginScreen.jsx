@@ -4,8 +4,9 @@ import { useCampaign } from '../context/CampaignContext';
 import { DEMO_ACCOUNTS } from '../data/demoData';
 
 export default function LoginScreen() {
-  const { state, setLang, setPortalView, loginWithAccount, loginWithCredentials } = useCampaign();
+  const { state, t, setLang, setPortalView, loginWithAccount, loginWithCredentials } = useCampaign();
   const lang = state.lang;
+  const lt = t.login;
 
   const [email, setEmail] = useState('admin@kirtipur2084.org.np');
   const [password, setPassword] = useState('demo-admin-2084');
@@ -74,12 +75,10 @@ export default function LoginScreen() {
           <div className="bg-white border border-[#e3e1da] rounded-lg p-7 shadow-xs space-y-5">
             <div className="space-y-1">
               <h1 className="font-editorial text-2xl font-semibold text-[#111315]">
-                {lang === 'ne' ? 'अभियान टोली लगइन' : 'Campaign Staff Sign In'}
+                {lt.title}
               </h1>
               <p className="text-xs text-[#666b70]">
-                {lang === 'ne'
-                  ? 'वडा संयोजक, स्वयंसेवक, आर्थिक र मतदान डेस्कका लागि निजी पोर्टल।'
-                  : 'Private workspace for coordinators, field volunteers, finance, and polling desk.'}
+                {lt.subtitle}
               </p>
             </div>
 
@@ -92,7 +91,7 @@ export default function LoginScreen() {
 
             <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-medium text-[#2d3136] mb-1">Email</label>
+                <label className="block font-medium text-[#2d3136] mb-1">{lt.email}</label>
                 <input
                   type="email"
                   required
@@ -103,7 +102,7 @@ export default function LoginScreen() {
               </div>
 
               <div>
-                <label className="block font-medium text-[#2d3136] mb-1">Password</label>
+                <label className="block font-medium text-[#2d3136] mb-1">{lt.password}</label>
                 <input
                   type="password"
                   required
@@ -115,7 +114,7 @@ export default function LoginScreen() {
 
               <div>
                 <label className="block font-medium text-[#2d3136] mb-1">
-                  2FA Code {needsOtp ? '(Required)' : '(Managers · Demo: 208401)'}
+                  {lt.twoFactor} ({needsOtp ? lt.twoFactorRequired : lt.twoFactorHint})
                 </label>
                 <input
                   type="text"
@@ -141,7 +140,7 @@ export default function LoginScreen() {
                   onClick={() => handleQuickFill(adminDemo)}
                   className="w-full py-2 px-3 rounded bg-[#f4f3ef] hover:bg-[#eae8e1] border border-[#dcdad2] text-xs font-semibold text-[#181a1c] cursor-pointer transition"
                 >
-                  Enter as Demo Campaign Admin ({adminDemo.email})
+                  {lt.enterAsAdmin} ({adminDemo.email})
                 </button>
               )}
 
@@ -150,7 +149,7 @@ export default function LoginScreen() {
                 onClick={() => setShowAllDemos(!showAllDemos)}
                 className="w-full flex items-center justify-center gap-1 text-[11px] text-[#666b70] hover:text-[#181a1c] cursor-pointer"
               >
-                <span>Switch to a ward, volunteer, finance, or polling demo login</span>
+                <span>{lt.otherRoles}</span>
                 {showAllDemos ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </button>
 
@@ -183,7 +182,7 @@ export default function LoginScreen() {
           </div>
 
           <p className="text-center text-[11px] text-[#767b80]">
-            Household records store visit status only — no voter preferences or personal demographics.
+            {lt.privacyNote}
           </p>
         </div>
       </main>

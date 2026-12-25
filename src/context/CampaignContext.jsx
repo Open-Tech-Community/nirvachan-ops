@@ -206,9 +206,14 @@ export function CampaignProvider({ children }) {
         if (Array.isArray(persistedData.pollingStations)) {
           const initialPsById = new Map(INITIAL_POLLING_STATIONS.map((ps) => [ps.id, ps]));
           persistedData.pollingStations = persistedData.pollingStations.map((ps) => {
-            if (typeof ps.lng === 'number' && typeof ps.lat === 'number') return ps;
             const fallback = initialPsById.get(ps.id);
-            return fallback ? { ...ps, lng: fallback.lng, lat: fallback.lat } : ps;
+            if (!fallback) return ps;
+            return {
+              ...fallback,
+              ...ps,
+              lng: typeof ps.lng === 'number' ? ps.lng : fallback.lng,
+              lat: typeof ps.lat === 'number' ? ps.lat : fallback.lat,
+            };
           });
         }
         base = { ...base, ...persistedData };
@@ -886,6 +891,39 @@ export function CampaignProvider({ children }) {
     notify('Polling station report updated.', 'success');
   };
 
+  const updateStationTallies = (stationId, nextCounts) => {
+    const sanitized = Object.fromEntries(
+      Object.entries(nextCounts || {}).map(([k, v]) => [k, Math.max(0, Number(v) || 0)])
+    );
+    setState((prev) => ({
+      ...prev,
+      pollingStations: prev.pollingStations.map((ps) =>
+        ps.id === stationId ? { ...ps, counts: { ...ps.counts, ...sanitized } } : ps
+      ),
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        'UPDATE_BALLOT_TALLIES',
+        `${stationId} mayor=${sanitized.mayor ?? '-'}`
+      ),
+    }));
+    notify('7-position ballot tallies saved.', 'success');
+  };
+
+  const updateStationAgent = (stationId, patch) => {
+    setState((prev) => ({
+      ...prev,
+      pollingStations: prev.pollingStations.map((ps) =>
+        ps.id === stationId ? { ...ps, ...patch } : ps
+      ),
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        'UPDATE_POLLING_AGENT',
+        `${stationId} → ${Object.entries(patch).map(([k, v]) => `${k}=${v}`).join(', ')}`
+      ),
+    }));
+    notify('Polling agent roster updated.', 'success');
+  };
+
   const addIncident = ({ stationId, wardId, severity, title }) => {
     setState((prev) => ({
       ...prev,
@@ -1458,6 +1496,8 @@ export function CampaignProvider({ children }) {
         addVolunteer,
         toggleVolunteerStatus,
         updateStationReport,
+        updateStationTallies,
+        updateStationAgent,
         addIncident,
         updateIncidentStatus,
         updateCampaignConfig,

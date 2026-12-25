@@ -13,8 +13,9 @@ const CATEGORIES = [
 ];
 
 export default function FinanceScreen() {
-  const { state, metrics, addTransaction, addPaidAd, logAudit, notify } = useCampaign();
+  const { state, t, metrics, addTransaction, addPaidAd, logAudit, notify } = useCampaign();
   const lang = state.lang;
+  const ft = t.finance;
 
   const [txType, setTxType] = useState('expense');
   const [txCategory, setTxCategory] = useState(CATEGORIES[0]);
@@ -98,14 +99,14 @@ export default function FinanceScreen() {
           return (
             <div key={p.name} className="p-4">
               <div className="flex items-center justify-between text-xs text-[#666b70]">
-                <span>{p.name} Spending</span>
+                <span>{p.name} {ft.spendingSuffix}</span>
                 <span className={`font-mono font-semibold ${isOver80 ? 'text-[#9e1b24]' : 'text-[#155739]'}`}>
                   {p.pct}% {isOver80 && '· ≥80%'}
                 </span>
               </div>
               <p className="text-xl font-semibold font-mono text-[#111315] mt-1">{formatNPR(p.spent, lang)}</p>
               <p className="text-[11px] text-[#666b70] mt-1">
-                Ceiling: {formatNPR(p.limit, lang)} · Left: {formatNPR(Math.max(0, p.limit - p.spent), lang)}
+                {ft.ceiling}: {formatNPR(p.limit, lang)} · {t.common.left}: {formatNPR(Math.max(0, p.limit - p.spent), lang)}
               </p>
             </div>
           );
@@ -116,7 +117,7 @@ export default function FinanceScreen() {
         <div className="bg-[#fdf2f2] border border-[#f2c4c4] rounded-lg p-3.5 flex items-center gap-2.5 text-xs text-[#82141c]">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>
-            <strong>Code Alert:</strong> {metrics.cashAlerts.length} cash donation(s) exceed NPR 25,000 and must route through the campaign bank account.
+            <strong>{ft.codeAlertPrefix}</strong> {metrics.cashAlerts.length} {ft.codeAlertBody}
           </span>
         </div>
       )}
@@ -124,14 +125,14 @@ export default function FinanceScreen() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <form onSubmit={handleAddTx} className="lg:col-span-6 bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-3">
           <div className="flex items-center justify-between border-b border-[#eceae3] pb-2.5">
-            <h2 className="text-sm font-semibold text-[#111315]">Add Income or Expense</h2>
-            <span className="text-[11px] text-[#666b70]">Missing receipts: {metrics.missingReceipts}</span>
+            <h2 className="text-sm font-semibold text-[#111315]">{ft.addEntryTitle}</h2>
+            <span className="text-[11px] text-[#666b70]">{ft.missingReceipts}: {metrics.missingReceipts}</span>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
             <select value={txType} onChange={(e) => setTxType(e.target.value)} className="px-2.5 py-2 text-xs border border-[#d4d2c9] rounded bg-white font-semibold">
-              <option value="expense">Expense</option>
-              <option value="income">Income</option>
+              <option value="expense">{ft.expense}</option>
+              <option value="income">{ft.income}</option>
             </select>
             <select value={txPost} onChange={(e) => setTxPost(e.target.value)} className="px-2.5 py-2 text-xs border border-[#d4d2c9] rounded bg-white">
               <option value="Mayor">Mayor</option>
@@ -139,8 +140,8 @@ export default function FinanceScreen() {
               <option value="Ward Chair">Ward Chair</option>
             </select>
             <select value={txMethod} onChange={(e) => setTxMethod(e.target.value)} className="px-2.5 py-2 text-xs border border-[#d4d2c9] rounded bg-white">
-              <option value="bank">Bank</option>
-              <option value="cash">Cash</option>
+              <option value="bank">{ft.bank}</option>
+              <option value="cash">{ft.cash}</option>
             </select>
           </div>
 
@@ -148,28 +149,28 @@ export default function FinanceScreen() {
             <select value={txCategory} onChange={(e) => setTxCategory(e.target.value)} className="px-2.5 py-2 text-xs border border-[#d4d2c9] rounded bg-white">
               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <input type="number" required min="1" placeholder="Amount (NPR)" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} className="px-3 py-2 text-xs border border-[#d4d2c9] rounded font-mono" />
+            <input type="number" required min="1" placeholder={ft.amountPh} value={txAmount} onChange={(e) => setTxAmount(e.target.value)} className="px-3 py-2 text-xs border border-[#d4d2c9] rounded font-mono" />
           </div>
 
-          <input type="text" required placeholder="Vendor / Payer / Donor" value={txParty} onChange={(e) => setTxParty(e.target.value)} className="w-full px-3 py-2 text-xs border border-[#d4d2c9] rounded" />
+          <input type="text" required placeholder={ft.partyPh} value={txParty} onChange={(e) => setTxParty(e.target.value)} className="w-full px-3 py-2 text-xs border border-[#d4d2c9] rounded" />
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
               <input type="checkbox" checked={txHasReceipt} onChange={(e) => setTxHasReceipt(e.target.checked)} className="rounded border-[#d4d2c9]" />
-              Receipt on file
+              {ft.receiptOnFile}
             </label>
             {txHasReceipt && (
-              <input type="text" placeholder="Receipt #" value={txReceiptId} onChange={(e) => setTxReceiptId(e.target.value)} className="px-2.5 py-1.5 text-xs border border-[#d4d2c9] rounded font-mono" />
+              <input type="text" placeholder={ft.receiptPh} value={txReceiptId} onChange={(e) => setTxReceiptId(e.target.value)} className="px-2.5 py-1.5 text-xs border border-[#d4d2c9] rounded font-mono" />
             )}
             <button type="submit" className="px-4 py-2 rounded bg-[#19232f] text-white text-xs font-semibold cursor-pointer">
-              Save Entry
+              {ft.saveEntry}
             </button>
           </div>
         </form>
 
         <form onSubmit={handleAddAd} className="lg:col-span-6 bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-3">
           <div className="flex items-center justify-between border-b border-[#eceae3] pb-2.5">
-            <h2 className="text-sm font-semibold text-[#111315]">Paid Online Ads Register</h2>
+            <h2 className="text-sm font-semibold text-[#111315]">{ft.adsTitle}</h2>
             <span className="text-xs font-mono font-semibold text-[#111315]">{formatNPR(metrics.totalAdsSpend, lang)}</span>
           </div>
 
@@ -185,14 +186,14 @@ export default function FinanceScreen() {
               <option value="Deputy Mayor">Deputy Mayor</option>
               <option value="Ward Chair">Ward Chair</option>
             </select>
-            <input type="number" required min="1" placeholder="Cost (NPR)" value={adCost} onChange={(e) => setAdCost(e.target.value)} className="px-3 py-2 text-xs border border-[#d4d2c9] rounded font-mono" />
+            <input type="number" required min="1" placeholder={ft.adCostPh} value={adCost} onChange={(e) => setAdCost(e.target.value)} className="px-3 py-2 text-xs border border-[#d4d2c9] rounded font-mono" />
           </div>
 
-          <input type="text" required placeholder="Ad description & paid-ad disclosure note..." value={adTitle} onChange={(e) => setAdTitle(e.target.value)} className="w-full px-3 py-2 text-xs border border-[#d4d2c9] rounded" />
+          <input type="text" required placeholder={ft.adDescPh} value={adTitle} onChange={(e) => setAdTitle(e.target.value)} className="w-full px-3 py-2 text-xs border border-[#d4d2c9] rounded" />
 
           <div className="flex justify-end">
             <button type="submit" className="px-4 py-2 rounded bg-[#19232f] text-white text-xs font-semibold cursor-pointer">
-              Log Paid Ad
+              {ft.logAdBtn}
             </button>
           </div>
 
@@ -210,10 +211,10 @@ export default function FinanceScreen() {
       <div className="bg-white border border-[#e5e3dc] rounded-lg overflow-hidden">
         <div className="px-4 py-3 border-b border-[#eceae3] flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-[#111315]">
-            Campaign Ledger (In: {formatNPR(metrics.totalIncome, lang)} · Out: {formatNPR(metrics.totalExpense, lang)})
+            {ft.ledgerTitle} ({ft.inLabel}: {formatNPR(metrics.totalIncome, lang)} · {ft.outLabel}: {formatNPR(metrics.totalExpense, lang)})
           </h3>
           <button type="button" onClick={handleExportCsv} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#19232f] text-white text-xs font-semibold cursor-pointer">
-            <Download className="w-3.5 h-3.5" /> Export Expense CSV
+            <Download className="w-3.5 h-3.5" /> {ft.exportCsv}
           </button>
         </div>
 
@@ -221,13 +222,13 @@ export default function FinanceScreen() {
           <table className="w-full text-left text-xs">
             <thead className="bg-[#faf9f5] text-[#666b70] border-b border-[#e5e3dc]">
               <tr>
-                <th className="px-4 py-2 font-medium">Date</th>
-                <th className="px-4 py-2 font-medium">Type</th>
-                <th className="px-4 py-2 font-medium">Post</th>
-                <th className="px-4 py-2 font-medium">Category & Party</th>
-                <th className="px-4 py-2 font-medium">Method</th>
-                <th className="px-4 py-2 font-medium">Receipt</th>
-                <th className="px-4 py-2 font-medium text-right">Amount</th>
+                <th className="px-4 py-2 font-medium">{t.common.date}</th>
+                <th className="px-4 py-2 font-medium">{ft.type}</th>
+                <th className="px-4 py-2 font-medium">{ft.post}</th>
+                <th className="px-4 py-2 font-medium">{ft.categoryParty}</th>
+                <th className="px-4 py-2 font-medium">{ft.method}</th>
+                <th className="px-4 py-2 font-medium">{ft.receipt}</th>
+                <th className="px-4 py-2 font-medium text-right">{ft.amount}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#eceae3]">
@@ -236,13 +237,13 @@ export default function FinanceScreen() {
                 return (
                   <tr key={tx.id} className={isCashViolation ? 'bg-[#fdf6f6]' : 'hover:bg-[#faf9f5]'}>
                     <td className="px-4 py-2.5 font-mono text-[11px] text-[#666b70]">{tx.date}</td>
-                    <td className="px-4 py-2.5 capitalize">{tx.type}</td>
+                    <td className="px-4 py-2.5 capitalize">{tx.type === 'income' ? ft.income : ft.expense}</td>
                     <td className="px-4 py-2.5 text-[#2d3136]">{tx.candidatePost}</td>
                     <td className="px-4 py-2.5">
                       <div className="font-semibold text-[#111315]">{tx.category}</div>
                       <div className="text-[11px] text-[#666b70]">{tx.party}</div>
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-[11px] uppercase">{tx.method}</td>
+                    <td className="px-4 py-2.5 font-mono text-[11px] uppercase">{tx.method === 'bank' ? ft.bank : ft.cash}</td>
                     <td className="px-4 py-2.5">
                       {tx.hasReceipt ? (
                         <span className="inline-flex items-center gap-1 text-[#155739] font-mono text-[11px]">
@@ -250,7 +251,7 @@ export default function FinanceScreen() {
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[#9e1b24] font-semibold text-[11px]">
-                          <XCircle className="w-3.5 h-3.5" /> Missing
+                          <XCircle className="w-3.5 h-3.5" /> {ft.missing}
                         </span>
                       )}
                     </td>

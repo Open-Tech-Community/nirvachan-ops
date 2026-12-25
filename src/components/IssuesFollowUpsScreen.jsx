@@ -40,6 +40,7 @@ const AGENCIES = [
 export default function IssuesFollowUpsScreen() {
   const {
     state,
+    t,
     activeRole,
     addIssue,
     updateIssueCase,
@@ -50,6 +51,7 @@ export default function IssuesFollowUpsScreen() {
     deleteFollowUpOnRequest,
   } = useCampaign();
   const lang = state.lang;
+  const it = t.issues;
 
   const availableToles = useMemo(
     () =>
@@ -154,7 +156,7 @@ export default function IssuesFollowUpsScreen() {
               viewMode === 'cases' ? 'bg-white text-[#111315] shadow-2xs' : 'text-[#5b6168]'
             }`}
           >
-            Ground Cases ({visibleIssues.length})
+            {it.groundCasesTab} ({visibleIssues.length})
           </button>
           <button
             type="button"
@@ -163,7 +165,7 @@ export default function IssuesFollowUpsScreen() {
               viewMode === 'followups' ? 'bg-white text-[#111315] shadow-2xs' : 'text-[#5b6168]'
             }`}
           >
-            Resident Callbacks ({visibleFollowUps.length})
+            {it.callbacksTab} ({visibleFollowUps.length})
           </button>
         </div>
 
@@ -176,7 +178,7 @@ export default function IssuesFollowUpsScreen() {
                 onChange={(e) => setWardFilter(e.target.value)}
                 className="px-2.5 py-1.5 text-xs border border-[#d4d2c9] rounded bg-white disabled:bg-[#f4f3ef]"
               >
-                {!activeRole.wardRestricted && <option value="ALL">All Wards</option>}
+                {!activeRole.wardRestricted && <option value="ALL">{t.common.allWards}</option>}
                 {state.wards.map((w) => (
                   <option key={w.id} value={w.id}>
                     {lang === 'ne' ? w.nameNe : w.nameEn}
@@ -189,10 +191,10 @@ export default function IssuesFollowUpsScreen() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="px-2.5 py-1.5 text-xs border border-[#d4d2c9] rounded bg-white"
               >
-                <option value="ALL">All Stages</option>
+                <option value="ALL">{it.allStages}</option>
                 {STATUS_OPTIONS.map((st) => (
                   <option key={st.id} value={st.id}>
-                    {st.label}
+                    {it.stages[st.id] || st.label}
                   </option>
                 ))}
               </select>
@@ -204,7 +206,7 @@ export default function IssuesFollowUpsScreen() {
             onClick={() => setShowNewIssueModal(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#19232f] hover:bg-[#101720] text-white text-xs font-semibold cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" /> Log Ground Issue
+            <Plus className="w-3.5 h-3.5" /> {it.logIssueBtn}
           </button>
         </div>
       </div>
@@ -215,7 +217,7 @@ export default function IssuesFollowUpsScreen() {
           {/* Case List (5 cols) */}
           <div className="lg:col-span-5 bg-white border border-[#e5e3dc] rounded-lg divide-y divide-[#eceae3] h-fit">
             {visibleIssues.length === 0 ? (
-              <p className="p-6 text-center text-xs text-[#666b70]">No ground issues match this filter.</p>
+              <p className="p-6 text-center text-xs text-[#666b70]">{it.noIssuesMatch}</p>
             ) : (
               visibleIssues.map((iss) => {
                 const isSelected = selectedIssue?.id === iss.id;
@@ -239,12 +241,12 @@ export default function IssuesFollowUpsScreen() {
                         </span>
                         {iss.priority === 'urgent' && (
                           <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9e1b24]">
-                            Urgent
+                            {it.urgentLabel}
                           </span>
                         )}
                       </div>
                       <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${stMeta.pill}`}>
-                        {stMeta.label}
+                        {it.stages[stMeta.id] || stMeta.label}
                       </span>
                     </div>
 
@@ -256,7 +258,7 @@ export default function IssuesFollowUpsScreen() {
                     <div className="mt-2 flex items-center justify-between text-[11px] text-[#666b70]">
                       <span>{iss.assignedTo}</span>
                       <span className="font-mono font-semibold text-[#111315] inline-flex items-center gap-1">
-                        {iss.countCurrent} reports
+                        {iss.countCurrent} {it.reportsSuffix}
                         {hasPrev && delta !== 0 && (
                           <span className={delta > 0 ? 'text-[#9e1b24]' : 'text-[#155739]'}>
                             {delta > 0 ? <ArrowUpRight className="w-3 h-3 inline" /> : <ArrowDownRight className="w-3 h-3 inline" />}
@@ -285,7 +287,7 @@ export default function IssuesFollowUpsScreen() {
                         {selectedIssue.wardId} / {selectedIssue.toleId}
                       </span>
                       <span className="text-[#666b70]">·</span>
-                      <span className="text-[#666b70]">Logged {selectedIssue.date}</span>
+                      <span className="text-[#666b70]">{it.loggedPrefix} {selectedIssue.date}</span>
                     </div>
                     <h2 className="font-editorial text-xl font-semibold text-[#111315] mt-1">
                       {lang === 'ne' ? selectedIssue.topicNe : selectedIssue.topicEn}
@@ -298,14 +300,14 @@ export default function IssuesFollowUpsScreen() {
                     onClick={() => incrementIssueCount(selectedIssue.id)}
                     className="px-3 py-1.5 rounded border border-[#d4d2c9] bg-[#faf9f5] hover:bg-[#f0eee6] text-xs font-semibold text-[#181a1c] cursor-pointer shrink-0"
                   >
-                    +1 Household Mention ({selectedIssue.countCurrent})
+                    {it.mentionBtn} ({selectedIssue.countCurrent})
                   </button>
                 </div>
 
                 {/* Stage Progression Stepper */}
                 <div className="space-y-1.5">
                   <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#666b70]">
-                    Resolution Stage
+                    {it.resolutionStage}
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {STATUS_OPTIONS.map((st) => (
@@ -319,7 +321,7 @@ export default function IssuesFollowUpsScreen() {
                             : 'bg-white text-[#4a4f55] border-[#dcdad2] hover:bg-[#faf9f5]'
                         }`}
                       >
-                        {st.label}
+                        {it.stages[st.id] || st.label}
                       </button>
                     ))}
                   </div>
@@ -328,7 +330,7 @@ export default function IssuesFollowUpsScreen() {
                 {/* Assignment & Escalation Controls */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
                   <div>
-                    <label className="block font-medium text-[#5b6168] mb-1">Assigned Coordinator</label>
+                    <label className="block font-medium text-[#5b6168] mb-1">{it.assignedCoord}</label>
                     <select
                       value={selectedIssue.assignedTo}
                       onChange={(e) => updateIssueCase(selectedIssue.id, { assignedTo: e.target.value })}
@@ -346,7 +348,7 @@ export default function IssuesFollowUpsScreen() {
                   </div>
 
                   <div>
-                    <label className="block font-medium text-[#5b6168] mb-1">Ward / Utility Desk</label>
+                    <label className="block font-medium text-[#5b6168] mb-1">{it.wardUtilityDesk}</label>
                     <select
                       value={selectedIssue.escalatedAgency}
                       onChange={(e) => updateIssueCase(selectedIssue.id, { escalatedAgency: e.target.value })}
@@ -361,7 +363,7 @@ export default function IssuesFollowUpsScreen() {
                   </div>
 
                   <div>
-                    <label className="block font-medium text-[#5b6168] mb-1">Priority & Manifesto</label>
+                    <label className="block font-medium text-[#5b6168] mb-1">{it.priorityManifesto}</label>
                     <div className="flex gap-2">
                       <button
                         type="button"
@@ -376,7 +378,7 @@ export default function IssuesFollowUpsScreen() {
                             : 'bg-white text-[#4a4f55] border-[#d4d2c9]'
                         }`}
                       >
-                        {selectedIssue.priority === 'urgent' ? 'Urgent' : 'Normal'}
+                        {selectedIssue.priority === 'urgent' ? it.urgentLabel : it.normalLabel}
                       </button>
                       <button
                         type="button"
@@ -391,7 +393,7 @@ export default function IssuesFollowUpsScreen() {
                             : 'bg-white text-[#4a4f55] border-[#d4d2c9]'
                         }`}
                       >
-                        {selectedIssue.manifestoPledge ? 'In Pledge' : 'Pledge?'}
+                        {selectedIssue.manifestoPledge ? it.inPledge : it.pledgeQuestion}
                       </button>
                     </div>
                   </div>
@@ -401,13 +403,13 @@ export default function IssuesFollowUpsScreen() {
                 <div className="pt-4 border-t border-[#eceae3] space-y-3">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5b6168] flex items-center gap-1.5">
                     <MessageSquare className="w-3.5 h-3.5" />
-                    Field Verification & Resolution Log ({(selectedIssue.notes || []).length})
+                    {it.timelineTitle} ({(selectedIssue.notes || []).length})
                   </h3>
 
                   <div className="space-y-2.5 max-h-56 overflow-y-auto">
                     {(selectedIssue.notes || []).length === 0 ? (
                       <p className="text-xs text-[#767b80] italic">
-                        No field updates logged yet. Add a verification or agency follow-up note below.
+                        {it.noUpdatesYet}
                       </p>
                     ) : (
                       selectedIssue.notes.map((n) => (
@@ -428,21 +430,21 @@ export default function IssuesFollowUpsScreen() {
                       required
                       value={noteInput}
                       onChange={(e) => setNoteInput(e.target.value)}
-                      placeholder="Add field update (e.g., Inspected valve with ward plumber, parts ordered)..."
+                      placeholder={it.notePlaceholder}
                       className="flex-1 px-3 py-2 text-xs border border-[#d4d2c9] rounded bg-white focus:outline-none focus:border-[#19232f]"
                     />
                     <button
                       type="submit"
                       className="px-4 py-2 rounded bg-[#19232f] hover:bg-[#101720] text-white text-xs font-semibold cursor-pointer"
                     >
-                      Post Note
+                      {it.postNote}
                     </button>
                   </form>
                 </div>
               </div>
             ) : (
               <div className="bg-white border border-[#e5e3dc] rounded-lg p-8 text-center text-xs text-[#666b70]">
-                Select a ground issue from the left to work on resolution.
+                {it.selectIssuePrompt}
               </div>
             )}
           </div>
@@ -455,14 +457,14 @@ export default function IssuesFollowUpsScreen() {
           <div className="lg:col-span-7 bg-white border border-[#e5e3dc] rounded-lg divide-y divide-[#eceae3] h-fit">
             <div className="px-4 py-3 border-b border-[#eceae3]">
               <h2 className="text-sm font-semibold text-[#111315]">
-                Residents Requesting Follow-up ({visibleFollowUps.length})
+                {it.callbacksHeading} ({visibleFollowUps.length})
               </h2>
               <p className="text-[11px] text-[#666b70]">
-                Deleting a record removes it locally and queues removal from all field phones on next sync.
+                {it.callbacksSubtext}
               </p>
             </div>
             {visibleFollowUps.length === 0 ? (
-              <p className="p-6 text-center text-xs text-[#666b70]">No resident callback requests.</p>
+              <p className="p-6 text-center text-xs text-[#666b70]">{it.noCallbacks}</p>
             ) : (
               visibleFollowUps.map((f) => (
                 <div key={f.id} className="p-4 text-xs space-y-2">
@@ -482,9 +484,9 @@ export default function IssuesFollowUpsScreen() {
                         onChange={(e) => updateFollowUpStatus(f.id, e.target.value)}
                         className="px-2 py-1 rounded border border-[#d4d2c9] bg-white text-[11px] font-medium"
                       >
-                        <option value="open">Open</option>
-                        <option value="in_progress">Calling / Active</option>
-                        <option value="resolved">Resolved</option>
+                        <option value="open">{it.callbackStatuses.open}</option>
+                        <option value="in_progress">{it.callbackStatuses.in_progress}</option>
+                        <option value="resolved">{it.callbackStatuses.resolved}</option>
                       </select>
                       <button
                         type="button"
@@ -498,7 +500,7 @@ export default function IssuesFollowUpsScreen() {
                   </div>
                   <p className="text-[#2d3136]">{f.topic}</p>
                   <p className="text-[10px] text-[#155739] flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> Nepali consent recorded on {f.date}
+                    <CheckCircle2 className="w-3 h-3" /> {it.consentRecorded} {f.date}
                   </p>
                 </div>
               ))
@@ -507,17 +509,17 @@ export default function IssuesFollowUpsScreen() {
 
           <form onSubmit={handleAddFollowUp} className="lg:col-span-5 bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-3 h-fit">
             <h3 className="text-sm font-semibold text-[#111315] border-b border-[#eceae3] pb-2">
-              Add Resident Callback Request
+              {it.addCallbackTitle}
             </h3>
             <div className="p-3 rounded bg-[#faf9f5] border border-[#e5e3dc] text-xs text-[#2d3136]">
-              <p className="font-semibold mb-1">मञ्जुरी विवरण (Show to resident in Nepali):</p>
+              <p className="font-semibold mb-1">{it.consentBoxLabel}</p>
               <p className="leading-relaxed">{CONSENT_TEXT_NE}</p>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               <input
                 type="text"
                 required
-                placeholder="Resident Name"
+                placeholder={it.residentNamePh}
                 value={fuName}
                 onChange={(e) => setFuName(e.target.value)}
                 className="px-3 py-2 text-xs border border-[#d4d2c9] rounded"
@@ -525,7 +527,7 @@ export default function IssuesFollowUpsScreen() {
               <input
                 type="text"
                 required
-                placeholder="Phone"
+                placeholder={it.phonePh}
                 value={fuPhone}
                 onChange={(e) => setFuPhone(e.target.value)}
                 className="px-3 py-2 text-xs border border-[#d4d2c9] rounded font-mono"
@@ -545,7 +547,7 @@ export default function IssuesFollowUpsScreen() {
             <input
               type="text"
               required
-              placeholder="What do they need followed up?"
+              placeholder={it.callbackTopicPh}
               value={fuTopic}
               onChange={(e) => setFuTopic(e.target.value)}
               className="w-full px-3 py-2 text-xs border border-[#d4d2c9] rounded"
@@ -557,13 +559,13 @@ export default function IssuesFollowUpsScreen() {
                 onChange={(e) => setFuConsent(e.target.checked)}
                 className="mt-0.5 rounded border-[#d4d2c9]"
               />
-              <span>Resident read and agreed to the Nepali consent text above.</span>
+              <span>{it.consentConfirm}</span>
             </label>
             <button
               type="submit"
               className="w-full py-2.5 rounded bg-[#156f4b] hover:bg-[#115a3c] text-white text-xs font-semibold cursor-pointer"
             >
-              Save Callback Request
+              {it.saveCallbackBtn}
             </button>
           </form>
         </div>
@@ -577,7 +579,7 @@ export default function IssuesFollowUpsScreen() {
             className="bg-white rounded-lg border border-[#d4d2c9] shadow-xl max-w-md w-full p-5 space-y-3 text-xs"
           >
             <div className="flex items-center justify-between border-b border-[#eceae3] pb-2.5">
-              <h3 className="text-sm font-semibold text-[#111315]">Log Ground Issue</h3>
+              <h3 className="text-sm font-semibold text-[#111315]">{it.modalTitle}</h3>
               <button
                 type="button"
                 onClick={() => setShowNewIssueModal(false)}
@@ -588,7 +590,7 @@ export default function IssuesFollowUpsScreen() {
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block font-medium mb-1">Tole</label>
+                <label className="block font-medium mb-1">{t.field.tole}</label>
                 <select
                   value={issueToleId}
                   onChange={(e) => setIssueToleId(e.target.value)}
@@ -602,7 +604,7 @@ export default function IssuesFollowUpsScreen() {
                 </select>
               </div>
               <div>
-                <label className="block font-medium mb-1">Topic</label>
+                <label className="block font-medium mb-1">{it.topicLabel}</label>
                 <select
                   value={issueTopicIdx}
                   onChange={(e) => setIssueTopicIdx(Number(e.target.value))}
@@ -617,24 +619,24 @@ export default function IssuesFollowUpsScreen() {
               </div>
             </div>
             <div>
-              <label className="block font-medium mb-1">Priority</label>
+              <label className="block font-medium mb-1">{it.priorityLabel}</label>
               <select
                 value={issuePriority}
                 onChange={(e) => setIssuePriority(e.target.value)}
                 className="w-full px-2.5 py-2 border border-[#d4d2c9] rounded bg-white"
               >
-                <option value="normal">Normal</option>
-                <option value="urgent">Urgent (Safety / Water / Health)</option>
+                <option value="normal">{it.priorityNormal}</option>
+                <option value="urgent">{it.priorityUrgent}</option>
               </select>
             </div>
             <div>
-              <label className="block font-medium mb-1">Location & Problem Description (No Resident Names)</label>
+              <label className="block font-medium mb-1">{it.descLabel}</label>
               <textarea
                 rows={3}
                 required
                 value={issueSummary}
                 onChange={(e) => setIssueSummary(e.target.value)}
-                placeholder="e.g., Broken water main near Pipal Bot turning..."
+                placeholder={it.descPh}
                 className="w-full px-3 py-2 border border-[#d4d2c9] rounded"
               />
             </div>
@@ -644,13 +646,13 @@ export default function IssuesFollowUpsScreen() {
                 onClick={() => setShowNewIssueModal(false)}
                 className="px-3 py-1.5 rounded border border-[#d4d2c9] cursor-pointer"
               >
-                Cancel
+                {t.common.cancel}
               </button>
               <button
                 type="submit"
                 className="px-4 py-1.5 rounded bg-[#19232f] text-white font-semibold cursor-pointer"
               >
-                Log Issue
+                {it.logIssueBtn}
               </button>
             </div>
           </form>

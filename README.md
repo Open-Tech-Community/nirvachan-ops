@@ -43,15 +43,15 @@ This project is released openly as a small contribution toward closing the **qua
 | Path | Portal | Access |
 | --- | --- | --- |
 | `/` / `/login` | Private Campaign Sign In | Public entry for staff login & 1-click demo accounts |
-| `/public` | Public Candidate Website | Open to voters (manifesto, live ground issues, events, ad/spend disclosures, issue form) |
+| `/public` | Public Candidate Website | Open to voters (manifesto, neutral polling-station finder, live ground issues, events, ad/spend disclosures, issue form) |
 | `/app/overview` | Today's Briefing | Authenticated staff (days to polling, coverage, spend, priority toles, 2022/2084 targets) |
 | `/app/map` | Ward & Walk Sheets | Interactive MapLibre GL JS + OpenStreetMap vector map (`OpenFreeMap`), ground issue & event overlays, offline GeoJSON & schematic SVG fallback, printable walk sheet table, ratings, ≤25 turf team assignments |
 | `/app/field` | Field Log & Sync | Household visit capture, offline queue simulation, hourly chart, sync rejections |
-| `/app/voters` | Voter Station Finder | Instant Nepali/English search by Name, Voter Number, and Polling Station only |
+| `/app/voters` | Voter Station Finder | Instant Nepali/English search by Name, Voter Number, and Polling Station only + printable neutral voter slip (*मतदाता पर्ची*) |
 | `/app/issues` | Ground Issues Desk | Master-detail case resolution workflow + Nepali consent-gated resident callbacks |
 | `/app/finance` | Finance & Ads | Income/expense ledger, 80% ceiling alerts, >NPR 25,000 cash alerts, paid online ads, CSV export |
 | `/app/events` | Events & Notices | Campaign-window-locked event scheduler & volunteer-only notices |
-| `/app/polling` | Polling Day Desk | Station turnout, 7-position ballot tallies, and outside-station incident tracking |
+| `/app/polling` | Polling Day Desk | Station turnout, booth agent check-in & *Muchulka* status, editable 7-position ballot tallies, and outside-station incident tracking |
 | `/app/admin` | Campaign Setup & Team | Self-service local-level setup, GeoJSON boundary & privacy-stripped voter CSV imports, volunteer onboarding/remote sign-out, 30-day erasure, audit log |
 | `/platform/` | Platform Operator Panel | **Locked** (`PLATFORM_CONSOLE_ENABLED = false` in `src/context/CampaignContext.jsx`) for operator-only enablement later |
 

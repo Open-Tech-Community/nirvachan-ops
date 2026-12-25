@@ -4,8 +4,9 @@ import { useCampaign } from '../context/CampaignContext';
 import { formatDualDate } from '../utils/bsDate';
 
 export default function EventsNoticesScreen() {
-  const { state, activeRole, addEvent, sendVolunteerNotice } = useCampaign();
+  const { state, t, activeRole, addEvent, sendVolunteerNotice } = useCampaign();
   const lang = state.lang;
+  const et = t.events;
 
   const availableToles = useMemo(
     () =>
@@ -65,8 +66,8 @@ export default function EventsNoticesScreen() {
       <div className="lg:col-span-6 space-y-5">
         <form onSubmit={handleAddEvent} className="bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-3">
           <div className="flex items-center justify-between border-b border-[#eceae3] pb-2.5">
-            <h2 className="text-sm font-semibold text-[#111315]">Schedule Meeting or Rally</h2>
-            <span className="font-mono text-[11px] text-[#666b70]">Poll: {state.config.electionDateAd}</span>
+            <h2 className="text-sm font-semibold text-[#111315]">{et.scheduleTitle}</h2>
+            <span className="font-mono text-[11px] text-[#666b70]">{et.pollLabel}: {state.config.electionDateAd}</span>
           </div>
 
           {evtError && (
@@ -78,7 +79,7 @@ export default function EventsNoticesScreen() {
           <input
             type="text"
             required
-            placeholder="Event title (e.g. Nagaon Listening Circle)"
+            placeholder={et.eventTitlePh}
             value={titleEn}
             onChange={(e) => setTitleEn(e.target.value)}
             className="w-full px-3 py-2 text-xs border border-[#d4d2c9] rounded"
@@ -112,17 +113,17 @@ export default function EventsNoticesScreen() {
 
           <div className="flex items-center justify-between pt-1">
             <button type="button" onClick={() => { setEvtDate('2027-04-27'); setEvtTime('10:00'); }} className="text-[11px] text-[#9e1b24] underline cursor-pointer">
-              Try silence-period date
+              {et.trySilenceDate}
             </button>
             <button type="submit" className="px-4 py-2 rounded bg-[#19232f] text-white text-xs font-semibold cursor-pointer">
-              Schedule Event
+              {et.scheduleBtn}
             </button>
           </div>
         </form>
 
         <div className="bg-white border border-[#e5e3dc] rounded-lg divide-y divide-[#eceae3]">
           <div className="px-4 py-3">
-            <h3 className="text-sm font-semibold text-[#111315]">Scheduled Events ({visibleEvents.length})</h3>
+            <h3 className="text-sm font-semibold text-[#111315]">{et.scheduledTitle} ({visibleEvents.length})</h3>
           </div>
           {visibleEvents.map((ev) => (
             <div key={ev.id} className="p-4 text-xs space-y-1">
@@ -131,7 +132,7 @@ export default function EventsNoticesScreen() {
                 <span className="text-[11px] text-[#155739] font-medium">{ev.type}</span>
               </div>
               <p className="text-[#666b70]">
-                {ev.wardId}/{ev.toleId} · {formatDualDate(ev.date, lang)} at {ev.time} · Headcount: {ev.headcount}
+                {ev.wardId}/{ev.toleId} · {formatDualDate(ev.date, lang)} · {ev.time} · {ev.headcount} {et.attendees}
               </p>
               <p className="text-[11px] text-[#155739] flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" /> {ev.permissionStatus}
@@ -144,18 +145,15 @@ export default function EventsNoticesScreen() {
       <div className="lg:col-span-6 space-y-5">
         <form onSubmit={handleSendNotice} className="bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-3">
           <div className="flex items-center justify-between border-b border-[#eceae3] pb-2.5">
-            <h2 className="text-sm font-semibold text-[#111315]">Volunteer Team Notices</h2>
-            <span className="text-[11px] font-medium text-[#155739]">{activeVolunteers.length} active volunteers</span>
+            <h2 className="text-sm font-semibold text-[#111315]">{et.noticeTitle}</h2>
+            <span className="text-[11px] font-medium text-[#155739]">{activeVolunteers.length} {t.activeVolunteers}</span>
           </div>
-          <p className="text-xs text-[#666b70]">
-            Sends instructions only to active campaign volunteers. Never messages voters.
-          </p>
           <textarea
             rows={3}
             required
             value={noticeText}
             onChange={(e) => setNoticeText(e.target.value)}
-            placeholder="Dispatch message for today’s walk teams..."
+            placeholder={et.noticePh}
             className="w-full px-3 py-2 text-xs border border-[#d4d2c9] rounded"
           />
           <div className="flex items-center justify-between gap-2">
@@ -165,19 +163,19 @@ export default function EventsNoticesScreen() {
               <option>Local SMS Gateway</option>
             </select>
             <button type="submit" className="px-4 py-2 rounded bg-[#19232f] text-white text-xs font-semibold cursor-pointer">
-              Send to Active Team
+              {et.sendNoticeBtn}
             </button>
           </div>
         </form>
 
         <div className="bg-white border border-[#e5e3dc] rounded-lg divide-y divide-[#eceae3]">
           <div className="px-4 py-3">
-            <h3 className="text-sm font-semibold text-[#111315]">Sent Notices ({state.notices.length})</h3>
+            <h3 className="text-sm font-semibold text-[#111315]">{et.recentNotices} ({state.notices.length})</h3>
           </div>
           {state.notices.map((n) => (
             <div key={n.id} className="p-4 text-xs space-y-1">
               <div className="flex items-center justify-between text-[11px] text-[#666b70]">
-                <span className="font-semibold text-[#19232f]">{n.channel} · {n.recipientsCount} volunteers</span>
+                <span className="font-semibold text-[#19232f]">{n.channel} · {n.recipientsCount} {et.recipients}</span>
                 <span className="font-mono">{n.sentAt}</span>
               </div>
               <p className="text-[#2d3136]">{n.message}</p>

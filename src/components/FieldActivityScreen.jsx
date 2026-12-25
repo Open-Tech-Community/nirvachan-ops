@@ -5,6 +5,7 @@ import { useCampaign } from '../context/CampaignContext';
 export default function FieldActivityScreen() {
   const { state, t, activeRole, activeClock, recordVisit, syncOfflineQueue } = useCampaign();
   const lang = state.lang;
+  const ft = t.field;
 
   const availableToles = useMemo(
     () =>
@@ -63,8 +64,8 @@ export default function FieldActivityScreen() {
         <div className="lg:col-span-6 bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-[#eceae3] pb-3">
             <div>
-              <h2 className="text-sm font-semibold text-[#111315]">Log Door-to-Door Visit</h2>
-              <p className="text-xs text-[#666b70]">Mark house status only (Met, Not Home, or Do Not Visit).</p>
+              <h2 className="text-sm font-semibold text-[#111315]">{ft.logVisitTitle}</h2>
+              <p className="text-xs text-[#666b70]">{ft.logVisitSubtitle}</p>
             </div>
             {state.trainingMode && (
               <span className="px-2 py-0.5 rounded bg-[#fdf5e6] text-[#78490c] text-[11px] font-mono font-semibold">
@@ -76,7 +77,7 @@ export default function FieldActivityScreen() {
           <form onSubmit={handleRecord} className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-[#2d3136] mb-1">Tole</label>
+                <label className="block text-xs font-medium text-[#2d3136] mb-1">{ft.tole}</label>
                 <select
                   value={selectedTole?.id || ''}
                   onChange={(e) => setSelectedToleId(e.target.value)}
@@ -90,10 +91,10 @@ export default function FieldActivityScreen() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#2d3136] mb-1">House / Gate Landmark</label>
+                <label className="block text-xs font-medium text-[#2d3136] mb-1">{ft.houseLandmark}</label>
                 <input
                   type="text"
-                  placeholder="e.g. NG-124 (Near Pipal Bot)"
+                  placeholder={ft.housePlaceholder}
                   value={houseLabel}
                   onChange={(e) => setHouseLabel(e.target.value)}
                   className="w-full px-3 py-2 text-xs border border-[#d4d2c9] rounded"
@@ -102,7 +103,7 @@ export default function FieldActivityScreen() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#2d3136] mb-1">Outcome</label>
+              <label className="block text-xs font-medium text-[#2d3136] mb-1">{ft.outcome}</label>
               <div className="grid grid-cols-3 gap-2">
                 {['met', 'not_home', 'do_not_visit'].map((st) => (
                   <button
@@ -127,7 +128,7 @@ export default function FieldActivityScreen() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
               <div>
-                <label className="block text-xs font-medium text-[#2d3136] mb-1">Visit Time (7 AM–7 PM)</label>
+                <label className="block text-xs font-medium text-[#2d3136] mb-1">{ft.visitTime}</label>
                 <div className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-[#767b80]" />
                   <input
@@ -142,7 +143,7 @@ export default function FieldActivityScreen() {
                 type="submit"
                 className="w-full py-2 px-4 rounded bg-[#19232f] hover:bg-[#101720] text-white text-xs font-semibold cursor-pointer"
               >
-                {state.offlineMode ? 'Save to Device Queue' : 'Save Visit'}
+                {state.offlineMode ? ft.saveToQueue : ft.saveVisit}
               </button>
             </div>
           </form>
@@ -151,9 +152,9 @@ export default function FieldActivityScreen() {
         <div className="lg:col-span-6 bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-[#eceae3] pb-3">
             <div>
-              <h2 className="text-sm font-semibold text-[#111315]">Device Sync Queue</h2>
+              <h2 className="text-sm font-semibold text-[#111315]">{ft.syncQueueTitle}</h2>
               <p className="text-xs text-[#666b70]">
-                Holds offline visits for 3+ days; visits outside 7 AM–7 PM are rejected on sync.
+                {ft.syncQueueSubtitle}
               </p>
             </div>
             <button
@@ -161,14 +162,14 @@ export default function FieldActivityScreen() {
               onClick={syncOfflineQueue}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#19232f] hover:bg-[#101720] text-white text-xs font-semibold cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5" /> Sync ({state.offlineQueue.length})
+              <RefreshCw className="w-3.5 h-3.5" /> {t.syncNow} ({state.offlineQueue.length})
             </button>
           </div>
 
           <div className="space-y-2 max-h-40 overflow-y-auto">
             {state.offlineQueue.length === 0 ? (
               <div className="p-3 rounded bg-[#edf5f0] text-xs text-[#155739] flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4" /> All field records synced.
+                <CheckCircle2 className="w-4 h-4" /> {ft.allSynced}
               </div>
             ) : (
               state.offlineQueue.map((item) => (
@@ -176,10 +177,10 @@ export default function FieldActivityScreen() {
                   <div>
                     <p className="font-semibold text-[#111315]">{item.houseLabel}</p>
                     <p className="text-[11px] font-mono text-[#666b70]">
-                      {item.wardId}/{item.toleId} · {item.status} · {item.timestamp.replace('T', ' ')}
+                      {item.wardId}/{item.toleId} · {t.visitStatuses[item.status] || item.status} · {item.timestamp.replace('T', ' ')}
                     </p>
                   </div>
-                  <span className="text-[11px] font-semibold text-[#78490c]">Waiting</span>
+                  <span className="text-[11px] font-semibold text-[#78490c]">{ft.waiting}</span>
                 </div>
               ))
             )}
@@ -188,7 +189,7 @@ export default function FieldActivityScreen() {
           {state.rejectedVisits.length > 0 && (
             <div className="pt-2 border-t border-[#eceae3] space-y-1.5">
               <p className="text-xs font-semibold text-[#9e1b24] flex items-center gap-1.5">
-                <AlertOctagon className="w-3.5 h-3.5" /> Rejected at Sync
+                <AlertOctagon className="w-3.5 h-3.5" /> {ft.rejectedAtSync}
               </p>
               <div className="max-h-28 overflow-y-auto space-y-1.5">
                 {state.rejectedVisits.map((rv) => (
@@ -204,7 +205,7 @@ export default function FieldActivityScreen() {
 
       <div className="bg-white border border-[#e5e3dc] rounded-lg p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <h3 className="text-sm font-semibold text-[#111315]">Visits by Hour (7 AM – 7 PM)</h3>
+          <h3 className="text-sm font-semibold text-[#111315]">{ft.visitsByHour}</h3>
           <label className="inline-flex items-center gap-2 text-xs text-[#4a4f55] cursor-pointer">
             <input
               type="checkbox"
@@ -212,7 +213,7 @@ export default function FieldActivityScreen() {
               onChange={(e) => setIncludeTraining(e.target.checked)}
               className="rounded border-[#d4d2c9]"
             />
-            Include [TEST] practice entries
+            {ft.includeTraining}
           </label>
         </div>
 
@@ -239,17 +240,17 @@ export default function FieldActivityScreen() {
 
       <div className="bg-white border border-[#e5e3dc] rounded-lg overflow-hidden">
         <div className="px-4 py-3 border-b border-[#eceae3]">
-          <h3 className="text-sm font-semibold text-[#111315]">Recent Visits ({visibleVisits.length})</h3>
+          <h3 className="text-sm font-semibold text-[#111315]">{ft.recentVisits} ({visibleVisits.length})</h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-[#faf9f5] text-[#666b70] border-b border-[#e5e3dc]">
               <tr>
-                <th className="px-4 py-2 font-medium">Landmark</th>
-                <th className="px-4 py-2 font-medium">Location</th>
-                <th className="px-4 py-2 font-medium">Outcome</th>
-                <th className="px-4 py-2 font-medium">Volunteer</th>
-                <th className="px-4 py-2 font-medium">Time</th>
+                <th className="px-4 py-2 font-medium">{ft.landmark}</th>
+                <th className="px-4 py-2 font-medium">{ft.location}</th>
+                <th className="px-4 py-2 font-medium">{ft.outcome}</th>
+                <th className="px-4 py-2 font-medium">{ft.volunteer}</th>
+                <th className="px-4 py-2 font-medium">{t.common.time}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#eceae3]">

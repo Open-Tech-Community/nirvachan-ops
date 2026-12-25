@@ -6,6 +6,7 @@ import { LEVEL_LIMIT_PRESETS } from '../data/demoData';
 export default function AdminSetupScreen() {
   const {
     state,
+    t,
     updateCampaignConfig,
     addWardOrTole,
     importVoterRollCsv,
@@ -17,6 +18,7 @@ export default function AdminSetupScreen() {
   } = useCampaign();
 
   const lang = state.lang;
+  const at = t.admin;
 
   const [localLevelType, setLocalLevelType] = useState(state.config.localLevelType);
   const [localLevelNameEn, setLocalLevelNameEn] = useState(state.config.localLevelNameEn);
@@ -100,12 +102,12 @@ export default function AdminSetupScreen() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-4">
           <h2 className="text-sm font-semibold text-[#111315] border-b border-[#eceae3] pb-2.5">
-            Local Level & Spending Limits
+            {at.setupTitle}
           </h2>
           <form onSubmit={handleSaveSetup} className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block font-medium text-[#2d3136] mb-1">Local Level Tier</label>
+                <label className="block font-medium text-[#2d3136] mb-1">{at.tierLabel}</label>
                 <select value={localLevelType} onChange={(e) => handleLevelChange(e.target.value)} className="w-full px-2.5 py-2 border border-[#d4d2c9] rounded bg-white">
                   {Object.entries(LEVEL_LIMIT_PRESETS).map(([k, v]) => (
                     <option key={k} value={k}>{lang === 'ne' ? v.labelNe : v.labelEn}</option>
@@ -113,58 +115,56 @@ export default function AdminSetupScreen() {
                 </select>
               </div>
               <div>
-                <label className="block font-medium text-[#2d3136] mb-1">Municipality Name</label>
+                <label className="block font-medium text-[#2d3136] mb-1">{at.municipalityLabel}</label>
                 <input type="text" value={localLevelNameEn} onChange={(e) => setLocalLevelNameEn(e.target.value)} className="w-full px-2.5 py-2 border border-[#d4d2c9] rounded" />
               </div>
             </div>
 
             <div>
-              <label className="block font-medium text-[#2d3136] mb-1">Slate / Party Name (Optional)</label>
+              <label className="block font-medium text-[#2d3136] mb-1">{at.slateLabel}</label>
               <input type="text" value={partyNameOptional} onChange={(e) => setPartyNameOptional(e.target.value)} className="w-full px-2.5 py-2 border border-[#d4d2c9] rounded" />
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block font-medium text-[#2d3136] mb-1">Mayor Ceiling (NPR)</label>
+                <label className="block font-medium text-[#2d3136] mb-1">{at.mayorCeilingLabel}</label>
                 <input type="number" value={mayorLimit} onChange={(e) => setMayorLimit(e.target.value)} className="w-full px-2.5 py-2 border border-[#d4d2c9] rounded font-mono" />
               </div>
               <div>
-                <label className="block font-medium text-[#2d3136] mb-1">Ward Chair Ceiling (NPR)</label>
+                <label className="block font-medium text-[#2d3136] mb-1">{at.wardCeilingLabel}</label>
                 <input type="number" value={wardLimit} onChange={(e) => setWardLimit(e.target.value)} className="w-full px-2.5 py-2 border border-[#d4d2c9] rounded font-mono" />
               </div>
             </div>
 
             <button type="submit" className="px-4 py-2 rounded bg-[#19232f] text-white font-semibold cursor-pointer">
-              Save Setup
+              {at.saveSetup}
             </button>
           </form>
 
           <form onSubmit={handleAddTole} className="pt-3 border-t border-[#eceae3] space-y-2 text-xs">
-            <p className="font-semibold text-[#111315]">Add Tole to Ward Map</p>
+            <p className="font-semibold text-[#111315]">{at.addToleTitle}</p>
             <div className="grid grid-cols-3 gap-2">
               <select value={newToleWard} onChange={(e) => setNewToleWard(e.target.value)} className="px-2 py-1.5 border border-[#d4d2c9] rounded bg-white">
                 {state.wards.map((w) => <option key={w.id} value={w.id}>{w.id}</option>)}
               </select>
-              <input type="text" required placeholder="Tole Name" value={newToleName} onChange={(e) => setNewToleName(e.target.value)} className="px-2.5 py-1.5 border border-[#d4d2c9] rounded" />
-              <input type="number" min="10" placeholder="Est. HH" value={newToleHH} onChange={(e) => setNewToleHH(e.target.value)} className="px-2.5 py-1.5 border border-[#d4d2c9] rounded font-mono" />
+              <input type="text" required placeholder={at.toleNamePh} value={newToleName} onChange={(e) => setNewToleName(e.target.value)} className="px-2.5 py-1.5 border border-[#d4d2c9] rounded" />
+              <input type="number" min="10" placeholder={at.estHhPh} value={newToleHH} onChange={(e) => setNewToleHH(e.target.value)} className="px-2.5 py-1.5 border border-[#d4d2c9] rounded font-mono" />
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <input type="number" step="0.0001" placeholder="Lat (optional, e.g. 27.674)" value={newToleLat} onChange={(e) => setNewToleLat(e.target.value)} className="px-2.5 py-1.5 border border-[#d4d2c9] rounded font-mono" />
-              <input type="number" step="0.0001" placeholder="Lng (optional, e.g. 85.276)" value={newToleLng} onChange={(e) => setNewToleLng(e.target.value)} className="px-2.5 py-1.5 border border-[#d4d2c9] rounded font-mono" />
+              <input type="number" step="0.0001" placeholder={at.latPh} value={newToleLat} onChange={(e) => setNewToleLat(e.target.value)} className="px-2.5 py-1.5 border border-[#d4d2c9] rounded font-mono" />
+              <input type="number" step="0.0001" placeholder={at.lngPh} value={newToleLng} onChange={(e) => setNewToleLng(e.target.value)} className="px-2.5 py-1.5 border border-[#d4d2c9] rounded font-mono" />
             </div>
             <button type="submit" className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-[#d4d2c9] bg-[#faf9f5] font-semibold cursor-pointer">
-              <Plus className="w-3.5 h-3.5" /> Add Tole
+              <Plus className="w-3.5 h-3.5" /> {at.addToleBtn}
             </button>
           </form>
 
           <div className="pt-3 border-t border-[#eceae3] space-y-2.5 text-xs">
-            <p className="font-semibold text-[#111315]">Bulk Import (GeoJSON Boundaries & Voter Roll CSV)</p>
+            <p className="font-semibold text-[#111315]">{at.bulkImportTitle}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div className="p-2.5 rounded bg-[#faf9f5] border border-[#e5e3dc] space-y-1.5">
-                <p className="font-medium text-[#181a1c]">Import GeoJSON Toles</p>
-                <p className="text-[11px] text-[#666b70]">
-                  Polygon FeatureCollection (<code className="font-mono">nameEn, wardId, householdsEst</code>)
-                </p>
+                <p className="font-medium text-[#181a1c]">{at.importGeoTitle}</p>
+                <p className="text-[11px] text-[#666b70]">{at.importGeoHint}</p>
                 <label className="flex items-center gap-1.5 text-[11px] text-[#4a4f55] cursor-pointer">
                   <input
                     type="checkbox"
@@ -172,21 +172,19 @@ export default function AdminSetupScreen() {
                     onChange={(e) => setReplaceGeoJson(e.target.checked)}
                     className="rounded"
                   />
-                  Replace existing map toles
+                  {at.replaceExistingGeo}
                 </label>
                 <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[#d4d2c9] bg-white hover:bg-[#f4f3ef] font-semibold cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" /> Upload .geojson
+                  <Upload className="w-3.5 h-3.5" /> {at.uploadGeoBtn}
                   <input type="file" accept=".geojson,.json,application/geo+json,application/json" onChange={handleGeoJsonUpload} className="hidden" />
                 </label>
               </div>
 
               <div className="p-2.5 rounded bg-[#faf9f5] border border-[#e5e3dc] space-y-1.5">
-                <p className="font-medium text-[#181a1c]">Import Voter Roll CSV</p>
-                <p className="text-[11px] text-[#666b70]">
-                  Only <code className="font-mono">name, voterNumber, wardId, pollingStationId</code> kept; PII columns stripped.
-                </p>
+                <p className="font-medium text-[#181a1c]">{at.importVoterTitle}</p>
+                <p className="text-[11px] text-[#666b70]">{at.importVoterHint}</p>
                 <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[#d4d2c9] bg-white hover:bg-[#f4f3ef] font-semibold cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" /> Upload .csv
+                  <Upload className="w-3.5 h-3.5" /> {at.uploadCsvBtn}
                   <input type="file" accept=".csv,text/csv" onChange={handleVoterCsvUpload} className="hidden" />
                 </label>
               </div>
@@ -196,12 +194,12 @@ export default function AdminSetupScreen() {
 
         <div className="bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-4">
           <h2 className="text-sm font-semibold text-[#111315] border-b border-[#eceae3] pb-2.5">
-            Security, Backups & Post-Election Data Erasure
+            {at.securityTitle}
           </h2>
 
           <div className="bg-[#faf9f5] border border-[#e5e3dc] rounded p-3 text-xs space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="font-medium text-[#181a1c]">Require 2FA for Managers & Finance</span>
+              <span className="font-medium text-[#181a1c]">{at.require2fa}</span>
               <button
                 type="button"
                 onClick={() => updateCampaignConfig({ twoFactorEnforced: !state.config.twoFactorEnforced })}
@@ -209,24 +207,24 @@ export default function AdminSetupScreen() {
                   state.config.twoFactorEnforced ? 'bg-[#edf5f0] text-[#155739]' : 'bg-[#fdf2f2] text-[#82141c]'
                 }`}
               >
-                {state.config.twoFactorEnforced ? 'Enforced' : 'Optional'}
+                {state.config.twoFactorEnforced ? at.enforced : at.optional}
               </button>
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-medium text-[#181a1c]">Encrypted Backup Snapshot</p>
-                <p className="text-[11px] font-mono text-[#666b70]">Last: {state.config.lastBackupAt}</p>
+                <p className="font-medium text-[#181a1c]">{at.backupSnapshot}</p>
+                <p className="text-[11px] font-mono text-[#666b70]">{at.lastPrefix} {state.config.lastBackupAt}</p>
               </div>
               <button type="button" onClick={triggerManualBackup} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#19232f] text-white font-semibold cursor-pointer">
-                <DatabaseBackup className="w-3.5 h-3.5" /> Back Up Now
+                <DatabaseBackup className="w-3.5 h-3.5" /> {at.backupNow}
               </button>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-[#111315]">Pending Device Wipes ({state.pendingDeviceWipes.length})</p>
+            <p className="text-xs font-semibold text-[#111315]">{at.pendingWipes} ({state.pendingDeviceWipes.length})</p>
             {state.pendingDeviceWipes.length === 0 ? (
-              <p className="text-xs text-[#666b70]">No pending device wipes.</p>
+              <p className="text-xs text-[#666b70]">{at.noPendingWipes}</p>
             ) : (
               state.pendingDeviceWipes.map((w) => (
                 <div key={w.id} className="px-2.5 py-1.5 rounded bg-[#fdf5e6] border border-[#ebd7b0] text-[11px] text-[#78490c] flex justify-between">
@@ -238,12 +236,12 @@ export default function AdminSetupScreen() {
           </div>
 
           <div className="p-3.5 rounded bg-[#fdf2f2] border border-[#f2c4c4] space-y-2 text-xs">
-            <p className="font-semibold text-[#82141c]">30-Day Post-Results Data Erasure</p>
+            <p className="font-semibold text-[#82141c]">{at.erasureTitle}</p>
             <p className="text-[#4a4f55]">
               Erases voter roll ({state.voters.length}), household visits ({state.visits.length}), and resident callbacks ({state.followUps.length}), while retaining statutory finance ledgers.
             </p>
             <button type="button" onClick={executePostResultsErasure} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#9e1b24] text-white font-semibold cursor-pointer">
-              <Trash2 className="w-3.5 h-3.5" /> Erase Post-Results Personal Data
+              <Trash2 className="w-3.5 h-3.5" /> {at.erasureBtn}
             </button>
           </div>
         </div>
@@ -251,29 +249,29 @@ export default function AdminSetupScreen() {
 
       <div className="bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-4">
         <div className="border-b border-[#eceae3] pb-2.5">
-          <h2 className="text-sm font-semibold text-[#111315]">Field Team & Remote Sign-Out</h2>
-          <p className="text-xs text-[#666b70]">Deactivating a volunteer signs them out and wipes local data on next sync.</p>
+          <h2 className="text-sm font-semibold text-[#111315]">{at.teamTitle}</h2>
+          <p className="text-xs text-[#666b70]">{at.teamSubtitle}</p>
         </div>
 
         <form onSubmit={handleAddVolunteer} className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 text-xs">
-          <input type="text" required placeholder="Full Name" value={volName} onChange={(e) => setVolName(e.target.value)} className="px-2.5 py-2 border border-[#d4d2c9] rounded" />
-          <input type="text" required placeholder="Phone (9841-...)" value={volPhone} onChange={(e) => setVolPhone(e.target.value)} className="px-2.5 py-2 border border-[#d4d2c9] rounded font-mono" />
+          <input type="text" required placeholder={at.fullNamePh} value={volName} onChange={(e) => setVolName(e.target.value)} className="px-2.5 py-2 border border-[#d4d2c9] rounded" />
+          <input type="text" required placeholder={at.phonePh} value={volPhone} onChange={(e) => setVolPhone(e.target.value)} className="px-2.5 py-2 border border-[#d4d2c9] rounded font-mono" />
           <select value={volWard} onChange={(e) => setVolWard(e.target.value)} className="px-2.5 py-2 border border-[#d4d2c9] rounded bg-white">
             {state.wards.map((w) => <option key={w.id} value={w.id}>{w.id}</option>)}
           </select>
-          <input type="text" placeholder="Turf" value={volTurf} onChange={(e) => setVolTurf(e.target.value)} className="px-2.5 py-2 border border-[#d4d2c9] rounded" />
-          <button type="submit" className="px-3 py-2 rounded bg-[#19232f] text-white font-semibold cursor-pointer">Add Volunteer</button>
+          <input type="text" placeholder={at.turfPh} value={volTurf} onChange={(e) => setVolTurf(e.target.value)} className="px-2.5 py-2 border border-[#d4d2c9] rounded" />
+          <button type="submit" className="px-3 py-2 rounded bg-[#19232f] text-white font-semibold cursor-pointer">{at.addVolBtn}</button>
         </form>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-[#faf9f5] text-[#666b70] border-b border-[#e5e3dc]">
               <tr>
-                <th className="px-4 py-2 font-medium">Name & Phone</th>
-                <th className="px-4 py-2 font-medium">Ward / Turf</th>
-                <th className="px-4 py-2 font-medium">Last Sync</th>
-                <th className="px-4 py-2 font-medium">Status</th>
-                <th className="px-4 py-2 font-medium text-right">Action</th>
+                <th className="px-4 py-2 font-medium">{at.namePhoneCol}</th>
+                <th className="px-4 py-2 font-medium">{at.wardTurfCol}</th>
+                <th className="px-4 py-2 font-medium">{at.lastSyncCol}</th>
+                <th className="px-4 py-2 font-medium">{t.common.status}</th>
+                <th className="px-4 py-2 font-medium text-right">{at.actionCol}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#eceae3]">
@@ -287,10 +285,10 @@ export default function AdminSetupScreen() {
                   <td className="px-4 py-2 font-mono text-[11px] text-[#666b70]">{v.lastSync}</td>
                   <td className="px-4 py-2">
                     {v.status === 'active' ? (
-                      <span className="px-2 py-0.5 rounded bg-[#edf5f0] text-[#155739] text-[11px] font-medium">Active</span>
+                      <span className="px-2 py-0.5 rounded bg-[#edf5f0] text-[#155739] text-[11px] font-medium">{at.activeStatus}</span>
                     ) : (
                       <span className="px-2 py-0.5 rounded bg-[#fdf2f2] text-[#82141c] text-[11px] font-medium">
-                        Deactivated {v.devicePendingWipe ? '· Wipe Queued' : '· Wiped'}
+                        {at.deactivatedStatus} {v.devicePendingWipe ? `· ${at.wipeQueued}` : `· ${at.wiped}`}
                       </span>
                     )}
                   </td>
@@ -304,7 +302,7 @@ export default function AdminSetupScreen() {
                           : 'bg-[#edf5f0] text-[#155739] border border-[#c6dfd0]'
                       }`}
                     >
-                      {v.status === 'active' ? <><UserX className="w-3.5 h-3.5" /> Deactivate</> : <><UserCheck className="w-3.5 h-3.5" /> Reactivate</>}
+                      {v.status === 'active' ? <><UserX className="w-3.5 h-3.5" /> {at.deactivate}</> : <><UserCheck className="w-3.5 h-3.5" /> {at.reactivate}</>}
                     </button>
                   </td>
                 </tr>
@@ -316,7 +314,7 @@ export default function AdminSetupScreen() {
 
       <div className="bg-white border border-[#e5e3dc] rounded-lg overflow-hidden">
         <div className="px-4 py-3 border-b border-[#eceae3]">
-          <h3 className="text-sm font-semibold text-[#111315]">Activity & Export Audit Log ({state.auditLogs.length})</h3>
+          <h3 className="text-sm font-semibold text-[#111315]">{at.auditLogTitle} ({state.auditLogs.length})</h3>
         </div>
         <div className="overflow-x-auto max-h-60 overflow-y-auto">
           <table className="w-full text-left text-xs">
