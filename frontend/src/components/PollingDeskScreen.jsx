@@ -39,9 +39,18 @@ export default function PollingDeskScreen() {
   const [agentCheckedInput, setAgentCheckedInput] = useState(Boolean(selectedStation?.agentCheckedIn));
   const [muchulkaInput, setMuchulkaInput] = useState(Boolean(selectedStation?.muchulkaSigned));
 
-  const [incStationId, setIncStationId] = useState('PS7');
+  const [incStationId, setIncStationId] = useState(state.pollingStations[0]?.id || 'PS7');
   const [incSeverity, setIncSeverity] = useState('medium');
   const [incTitle, setIncTitle] = useState('');
+
+  useEffect(() => {
+    if (
+      state.pollingStations.length > 0 &&
+      !state.pollingStations.some((p) => p.id === incStationId)
+    ) {
+      setIncStationId(state.pollingStations[0].id);
+    }
+  }, [state.pollingStations, incStationId]);
 
   const [stationWardFilter, setStationWardFilter] = useState('ALL');
   const [stationStatusFilter, setStationStatusFilter] = useState('ALL');

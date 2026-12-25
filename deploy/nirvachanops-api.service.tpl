@@ -20,7 +20,7 @@ SyslogIdentifier=nirvachanops-api
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
-ReadWritePaths=/var/backups/nirvachanops /opt/nirvachanops/backend
+ReadWritePaths=__BACKUP_DIR__ /opt/nirvachanops/backend
 
 [Install]
 WantedBy=multi-user.target

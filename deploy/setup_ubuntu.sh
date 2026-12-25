@@ -69,7 +69,9 @@ collect_content_choices() {
     json_path=$(prompt_default "Path to candidate_profile JSON file" "")
     if [[ -n "${json_path}" && -f "${json_path}" ]]; then
       CONTENT_MODE="json"
-      PROFILE_JSON_TMP="${json_path}"
+      PROFILE_JSON_TMP=$(mktemp /tmp/nirvachanops_profile_XXXXXX.json)
+      cp "${json_path}" "${PROFILE_JSON_TMP}"
+      chmod 0644 "${PROFILE_JSON_TMP}"
     else
       echo "WARNING: File '${json_path}' not found; falling back to default sample content."
       CONTENT_MODE="default"
@@ -225,7 +227,7 @@ if [[ "${INSTALL_MODE}" == "content_only" ]]; then
   fi
 
   UPDATE_RESULT=$(sudo -u nirvachan "${APP_ROOT}/backend/.venv/bin/python" -m app.cli "${CLI_ARGS[@]}")
-  if [[ "${CONTENT_MODE}" == "custom" && -n "${PROFILE_JSON_TMP}" ]]; then
+  if [[ -n "${PROFILE_JSON_TMP}" ]]; then
     rm -f "${PROFILE_JSON_TMP}"
   fi
 
@@ -362,7 +364,7 @@ chown -R nirvachan:nirvachan "${APP_ROOT}"
 
 echo ">>> Provisioning PostgreSQL user and database..."
 systemctl enable --now postgresql
-sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL
+(cd /tmp && sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL
 DO \$\$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '${PG_USER}') THEN
@@ -376,6 +378,7 @@ SELECT 'CREATE DATABASE ${PG_DB} OWNER ${PG_USER} ENCODING ''UTF8'''
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${PG_DB}')\gexec
 ALTER DATABASE ${PG_DB} SET timezone TO 'Asia/Kathmandu';
 SQL
+)
 
 echo ">>> Setting up Python virtualenv and backend environment..."
 sudo -u nirvachan python3 -m venv "${APP_ROOT}/backend/.venv"
@@ -431,7 +434,7 @@ if [[ -n "${PROFILE_JSON_TMP}" ]]; then
 fi
 
 SEED_OUTPUT=$(sudo -u nirvachan "${APP_ROOT}/backend/.venv/bin/python" -m app.cli "${SEED_ARGS[@]}")
-if [[ "${CONTENT_MODE}" == "custom" && -n "${PROFILE_JSON_TMP}" ]]; then
+if [[ -n "${PROFILE_JSON_TMP}" ]]; then
   rm -f "${PROFILE_JSON_TMP}"
 fi
 
@@ -448,7 +451,8 @@ sudo -u nirvachan npm ci
 sudo -u nirvachan npm run build
 
 echo ">>> Installing systemd units..."
-sed "s/__WORKERS__/${WORKERS}/g" "${SCRIPT_DIR}/nirvachanops-api.service.tpl" \
+sed -e "s/__WORKERS__/${WORKERS}/g" -e "s|__BACKUP_DIR__|${BACKUP_DIR}|g" \
+  "${SCRIPT_DIR}/nirvachanops-api.service.tpl" \
   > /etc/systemd/system/nirvachanops-api.service
 cp "${SCRIPT_DIR}/nirvachanops-jobs.service.tpl" /etc/systemd/system/nirvachanops-jobs.service
 cp "${SCRIPT_DIR}/nirvachanops-jobs.timer.tpl" /etc/systemd/system/nirvachanops-jobs.timer
