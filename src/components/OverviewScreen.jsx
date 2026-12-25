@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, AlertTriangle } from 'lucide-react';
+import { ArrowRight, AlertTriangle, FileBarChart2 } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 import { formatDualDate, formatNPR } from '../utils/bsDate';
 
@@ -21,17 +21,25 @@ export default function OverviewScreen() {
   const lang = state.lang;
   const [editingWard, setEditingWard] = useState(null);
   const [targetDraft, setTargetDraft] = useState('');
+  const [wardFilter, setWardFilter] = useState(
+    activeRole.wardRestricted ? activeRole.assignedWardId : 'ALL'
+  );
+  const [ratingFilter, setRatingFilter] = useState('ALL');
 
-  const visibleWards = activeRole.wardRestricted
-    ? state.wards.filter((w) => w.id === activeRole.assignedWardId)
-    : state.wards;
+  const effectiveWard = activeRole.wardRestricted ? activeRole.assignedWardId : wardFilter;
 
-  const visiblePriorityToles = activeRole.wardRestricted
-    ? metrics.priorityToles.filter((tl) => tl.wardId === activeRole.assignedWardId)
-    : metrics.priorityToles;
+  const visibleWards = state.wards.filter(
+    (w) => effectiveWard === 'ALL' || w.id === effectiveWard
+  );
+
+  const visiblePriorityToles = metrics.priorityToles.filter((tl) => {
+    if (effectiveWard !== 'ALL' && tl.wardId !== effectiveWard) return false;
+    if (ratingFilter !== 'ALL' && tl.rating !== ratingFilter) return false;
+    return true;
+  });
 
   const urgentIssues = state.issues.filter((i) => {
-    if (activeRole.wardRestricted && i.wardId !== activeRole.assignedWardId) return false;
+    if (effectiveWard !== 'ALL' && i.wardId !== effectiveWard) return false;
     return i.status !== 'resolved';
   });
 
@@ -39,6 +47,48 @@ export default function OverviewScreen() {
 
   return (
     <div className="space-y-6">
+      {/* Briefing Scope Filters + Quick Report Link */}
+      <div className="bg-white border border-[#e5e3dc] rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label={t.common.ward}
+            value={effectiveWard}
+            disabled={activeRole.wardRestricted}
+            onChange={(e) => setWardFilter(e.target.value)}
+            className="px-2.5 py-1.5 border border-[#d4d2c9] rounded bg-white disabled:bg-[#f4f3ef] font-medium"
+          >
+            {!activeRole.wardRestricted && <option value="ALL">{t.common.allWards}</option>}
+            {state.wards.map((w) => (
+              <option key={w.id} value={w.id}>
+                {lang === 'ne' ? w.nameNe : w.nameEn}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label={t.map.rating}
+            value={ratingFilter}
+            onChange={(e) => setRatingFilter(e.target.value)}
+            className="px-2.5 py-1.5 border border-[#d4d2c9] rounded bg-white"
+          >
+            <option value="ALL">{t.map.allRatings}</option>
+            <option value="contested">{t.ratings.contested}</option>
+            <option value="strong">{t.ratings.strong}</option>
+            <option value="weak">{t.ratings.weak}</option>
+          </select>
+        </div>
+
+        {activeRole.allowedTabs.includes('reports') && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('reports')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#19232f] hover:bg-[#101720] text-white text-xs font-semibold cursor-pointer"
+          >
+            <FileBarChart2 className="w-3.5 h-3.5" /> {t.nav.reports}
+          </button>
+        )}
+      </div>
+
       {/* Unified Ledger Summary Strip (not 4 boxy AI KPI cards) */}
       <div className="bg-white border border-[#e5e3dc] rounded-lg grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#eceae3]">
         <div className="p-4">

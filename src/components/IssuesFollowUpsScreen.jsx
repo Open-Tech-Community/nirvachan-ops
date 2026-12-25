@@ -7,6 +7,7 @@ import {
   ArrowDownRight,
   X,
   MessageSquare,
+  Search,
 } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 import { CONSENT_TEXT_NE } from '../data/demoData';
@@ -63,6 +64,10 @@ export default function IssuesFollowUpsScreen() {
 
   const [viewMode, setViewMode] = useState('cases'); // 'cases' | 'followups'
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const [issueQuery, setIssueQuery] = useState('');
+  const [fuStatusFilter, setFuStatusFilter] = useState('ALL');
+  const [fuQuery, setFuQuery] = useState('');
   const [wardFilter, setWardFilter] = useState(
     activeRole.wardRestricted ? activeRole.assignedWardId : 'ALL'
   );
@@ -88,16 +93,42 @@ export default function IssuesFollowUpsScreen() {
       if (activeRole.wardRestricted && i.wardId !== activeRole.assignedWardId) return false;
       if (wardFilter !== 'ALL' && i.wardId !== wardFilter) return false;
       if (statusFilter !== 'ALL' && i.status !== statusFilter) return false;
+      if (priorityFilter !== 'ALL' && i.priority !== priorityFilter) return false;
+      if (issueQuery.trim()) {
+        const q = issueQuery.trim().toLowerCase();
+        if (
+          !i.summaryEn.toLowerCase().includes(q) &&
+          !i.topicEn.toLowerCase().includes(q) &&
+          !i.topicNe.includes(issueQuery.trim()) &&
+          !i.assignedTo.toLowerCase().includes(q) &&
+          !i.escalatedAgency.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+      }
       return true;
     });
-  }, [state.issues, activeRole, wardFilter, statusFilter]);
+  }, [state.issues, activeRole, wardFilter, statusFilter, priorityFilter, issueQuery]);
 
   const selectedIssue =
     visibleIssues.find((i) => i.id === selectedIssueId) || visibleIssues[0] || null;
 
-  const visibleFollowUps = state.followUps.filter((f) =>
-    activeRole.wardRestricted ? f.wardId === activeRole.assignedWardId : true
-  );
+  const visibleFollowUps = state.followUps.filter((f) => {
+    if (activeRole.wardRestricted && f.wardId !== activeRole.assignedWardId) return false;
+    if (wardFilter !== 'ALL' && f.wardId !== wardFilter) return false;
+    if (fuStatusFilter !== 'ALL' && f.status !== fuStatusFilter) return false;
+    if (fuQuery.trim()) {
+      const q = fuQuery.trim().toLowerCase();
+      if (
+        !f.name.toLowerCase().includes(q) &&
+        !f.phone.toLowerCase().includes(q) &&
+        !f.topic.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
 
   const handleAddIssue = (e) => {
     e.preventDefault();
@@ -170,23 +201,36 @@ export default function IssuesFollowUpsScreen() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {viewMode === 'cases' && (
+          <select
+            aria-label={t.common.ward}
+            value={wardFilter}
+            disabled={activeRole.wardRestricted}
+            onChange={(e) => setWardFilter(e.target.value)}
+            className="px-2.5 py-1.5 text-xs border border-[#d4d2c9] rounded bg-white disabled:bg-[#f4f3ef]"
+          >
+            {!activeRole.wardRestricted && <option value="ALL">{t.common.allWards}</option>}
+            {state.wards.map((w) => (
+              <option key={w.id} value={w.id}>
+                {lang === 'ne' ? w.nameNe : w.nameEn}
+              </option>
+            ))}
+          </select>
+
+          {viewMode === 'cases' ? (
             <>
-              <select
-                value={wardFilter}
-                disabled={activeRole.wardRestricted}
-                onChange={(e) => setWardFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs border border-[#d4d2c9] rounded bg-white disabled:bg-[#f4f3ef]"
-              >
-                {!activeRole.wardRestricted && <option value="ALL">{t.common.allWards}</option>}
-                {state.wards.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {lang === 'ne' ? w.nameNe : w.nameEn}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#767b80] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={issueQuery}
+                  onChange={(e) => setIssueQuery(e.target.value)}
+                  placeholder={t.filters.searchIssuesPh}
+                  className="pl-7 pr-2.5 py-1.5 text-xs border border-[#d4d2c9] rounded bg-[#faf9f5] focus:bg-white w-48"
+                />
+              </div>
 
               <select
+                aria-label={it.allStages}
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="px-2.5 py-1.5 text-xs border border-[#d4d2c9] rounded bg-white"
@@ -197,6 +241,41 @@ export default function IssuesFollowUpsScreen() {
                     {it.stages[st.id] || st.label}
                   </option>
                 ))}
+              </select>
+
+              <select
+                aria-label={it.priorityLabel}
+                value={priorityFilter}
+                onChange={(e) => setPriorityFilter(e.target.value)}
+                className="px-2.5 py-1.5 text-xs border border-[#d4d2c9] rounded bg-white"
+              >
+                <option value="ALL">{t.filters.allPriorities}</option>
+                <option value="urgent">{it.urgentLabel}</option>
+                <option value="normal">{it.normalLabel}</option>
+              </select>
+            </>
+          ) : (
+            <>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#767b80] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={fuQuery}
+                  onChange={(e) => setFuQuery(e.target.value)}
+                  placeholder={t.filters.searchCallbacksPh}
+                  className="pl-7 pr-2.5 py-1.5 text-xs border border-[#d4d2c9] rounded bg-[#faf9f5] focus:bg-white w-48"
+                />
+              </div>
+              <select
+                aria-label={t.common.status}
+                value={fuStatusFilter}
+                onChange={(e) => setFuStatusFilter(e.target.value)}
+                className="px-2.5 py-1.5 text-xs border border-[#d4d2c9] rounded bg-white"
+              >
+                <option value="ALL">{t.filters.allStaffStatuses}</option>
+                <option value="open">{it.callbackStatuses.open}</option>
+                <option value="in_progress">{it.callbackStatuses.in_progress}</option>
+                <option value="resolved">{it.callbackStatuses.resolved}</option>
               </select>
             </>
           )}

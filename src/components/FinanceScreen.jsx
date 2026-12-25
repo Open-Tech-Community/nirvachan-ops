@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { AlertTriangle, Download, CheckCircle2, XCircle } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { AlertTriangle, Download, CheckCircle2, XCircle, Search } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 import { formatNPR } from '../utils/bsDate';
 
@@ -30,6 +30,40 @@ export default function FinanceScreen() {
   const [adTitle, setAdTitle] = useState('');
   const [adPost, setAdPost] = useState('Mayor');
   const [adCost, setAdCost] = useState('');
+
+  const [ledgerTypeFilter, setLedgerTypeFilter] = useState('ALL');
+  const [ledgerPostFilter, setLedgerPostFilter] = useState('ALL');
+  const [ledgerMethodFilter, setLedgerMethodFilter] = useState('ALL');
+  const [ledgerReceiptFilter, setLedgerReceiptFilter] = useState('ALL');
+  const [ledgerQuery, setLedgerQuery] = useState('');
+
+  const filteredTransactions = useMemo(() => {
+    return state.transactions.filter((tx) => {
+      if (ledgerTypeFilter !== 'ALL' && tx.type !== ledgerTypeFilter) return false;
+      if (ledgerPostFilter !== 'ALL' && tx.candidatePost !== ledgerPostFilter) return false;
+      if (ledgerMethodFilter !== 'ALL' && tx.method !== ledgerMethodFilter) return false;
+      if (ledgerReceiptFilter === 'missing' && tx.hasReceipt) return false;
+      if (ledgerReceiptFilter === 'has' && !tx.hasReceipt) return false;
+      if (ledgerQuery.trim()) {
+        const q = ledgerQuery.trim().toLowerCase();
+        if (
+          !tx.party.toLowerCase().includes(q) &&
+          !tx.category.toLowerCase().includes(q) &&
+          !(tx.receiptId || '').toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [
+    state.transactions,
+    ledgerTypeFilter,
+    ledgerPostFilter,
+    ledgerMethodFilter,
+    ledgerReceiptFilter,
+    ledgerQuery,
+  ]);
 
   const handleAddTx = (e) => {
     e.preventDefault();
@@ -209,13 +243,48 @@ export default function FinanceScreen() {
       </div>
 
       <div className="bg-white border border-[#e5e3dc] rounded-lg overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#eceae3] flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-[#111315]">
-            {ft.ledgerTitle} ({ft.inLabel}: {formatNPR(metrics.totalIncome, lang)} · {ft.outLabel}: {formatNPR(metrics.totalExpense, lang)})
-          </h3>
-          <button type="button" onClick={handleExportCsv} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#19232f] text-white text-xs font-semibold cursor-pointer">
-            <Download className="w-3.5 h-3.5" /> {ft.exportCsv}
-          </button>
+        <div className="px-4 py-3 border-b border-[#eceae3] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[#111315]">
+              {ft.ledgerTitle} ({filteredTransactions.length}/{state.transactions.length} · {ft.inLabel}: {formatNPR(metrics.totalIncome, lang)} · {ft.outLabel}: {formatNPR(metrics.totalExpense, lang)})
+            </h3>
+            <button type="button" onClick={handleExportCsv} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#19232f] text-white text-xs font-semibold cursor-pointer">
+              <Download className="w-3.5 h-3.5" /> {ft.exportCsv}
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#767b80] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={ledgerQuery}
+                onChange={(e) => setLedgerQuery(e.target.value)}
+                placeholder={t.filters.searchLedgerPh}
+                className="pl-7 pr-2.5 py-1 border border-[#d4d2c9] rounded bg-[#faf9f5] focus:bg-white w-52"
+              />
+            </div>
+            <select aria-label={ft.type} value={ledgerTypeFilter} onChange={(e) => setLedgerTypeFilter(e.target.value)} className="px-2 py-1 border border-[#d4d2c9] rounded bg-white">
+              <option value="ALL">{t.filters.allTypes}</option>
+              <option value="expense">{ft.expense}</option>
+              <option value="income">{ft.income}</option>
+            </select>
+            <select aria-label={ft.post} value={ledgerPostFilter} onChange={(e) => setLedgerPostFilter(e.target.value)} className="px-2 py-1 border border-[#d4d2c9] rounded bg-white">
+              <option value="ALL">{t.reports.allPosts}</option>
+              <option value="Mayor">Mayor</option>
+              <option value="Deputy Mayor">Deputy Mayor</option>
+              <option value="Ward Chair">Ward Chair</option>
+            </select>
+            <select aria-label={ft.method} value={ledgerMethodFilter} onChange={(e) => setLedgerMethodFilter(e.target.value)} className="px-2 py-1 border border-[#d4d2c9] rounded bg-white">
+              <option value="ALL">{t.filters.allMethods}</option>
+              <option value="bank">{ft.bank}</option>
+              <option value="cash">{ft.cash}</option>
+            </select>
+            <select aria-label={ft.receipt} value={ledgerReceiptFilter} onChange={(e) => setLedgerReceiptFilter(e.target.value)} className="px-2 py-1 border border-[#d4d2c9] rounded bg-white">
+              <option value="ALL">{t.filters.allReceipts}</option>
+              <option value="missing">{t.filters.missingReceiptOnly}</option>
+              <option value="has">{t.filters.verifiedReceiptOnly}</option>
+            </select>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -232,7 +301,7 @@ export default function FinanceScreen() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#eceae3]">
-              {state.transactions.map((tx) => {
+              {filteredTransactions.map((tx) => {
                 const isCashViolation = tx.type === 'income' && tx.method === 'cash' && tx.amount > 25000;
                 return (
                   <tr key={tx.id} className={isCashViolation ? 'bg-[#fdf6f6]' : 'hover:bg-[#faf9f5]'}>

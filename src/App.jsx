@@ -15,6 +15,7 @@ import AdminSetupScreen from './components/AdminSetupScreen';
 import { CheckCircle2, AlertTriangle, XCircle, Info, X } from 'lucide-react';
 
 const WardMapScreen = lazy(() => import('./components/WardMapScreen'));
+const ReportsScreen = lazy(() => import('./components/ReportsScreen'));
 const PlatformAdminScreen = lazy(() => import('./components/PlatformAdminScreen'));
 
 function ActiveScreen() {
@@ -41,6 +42,12 @@ function ActiveScreen() {
       return <EventsNoticesScreen />;
     case 'polling':
       return <PollingDeskScreen />;
+    case 'reports':
+      return (
+        <Suspense fallback={<div className="p-6 text-xs text-[#666b70]">Loading reports & insights…</div>}>
+          <ReportsScreen />
+        </Suspense>
+      );
     case 'admin':
       return <AdminSetupScreen />;
     default:

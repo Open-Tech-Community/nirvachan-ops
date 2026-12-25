@@ -75,7 +75,21 @@
     border: 1.5px solid #111315;
     box-shadow: none;
   }
-  body.printing-voter-slip .no-print {
+  body.printing-voter-slip .no-print,
+  body.printing-campaign-report .no-print {
     display: none !important;
+  }
+  body.printing-campaign-report * {
+    visibility: hidden;
+  }
+  body.printing-campaign-report .report-printable,
+  body.printing-campaign-report .report-printable * {
+    visibility: visible;
+  }
+  body.printing-campaign-report .report-printable {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
   }
 }

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Lock, CheckCircle2 } from 'lucide-react';
+import { Lock, CheckCircle2, Search } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 import { formatDualDate } from '../utils/bsDate';
 
@@ -27,6 +27,14 @@ export default function EventsNoticesScreen() {
 
   const [noticeText, setNoticeText] = useState('');
   const [noticeChannel, setNoticeChannel] = useState('App + SMS');
+
+  const [eventWardFilter, setEventWardFilter] = useState(
+    activeRole.wardRestricted ? activeRole.assignedWardId : 'ALL'
+  );
+  const [eventTypeFilter, setEventTypeFilter] = useState('ALL');
+  const [eventQuery, setEventQuery] = useState('');
+  const [noticeChannelFilter, setNoticeChannelFilter] = useState('ALL');
+  const [noticeQuery, setNoticeQuery] = useState('');
 
   const activeVolunteers = state.volunteers.filter((v) => v.status === 'active');
 
@@ -57,9 +65,30 @@ export default function EventsNoticesScreen() {
     setNoticeText('');
   };
 
-  const visibleEvents = state.events.filter((ev) =>
-    activeRole.wardRestricted ? ev.wardId === activeRole.assignedWardId : true
-  );
+  const visibleEvents = state.events.filter((ev) => {
+    if (activeRole.wardRestricted && ev.wardId !== activeRole.assignedWardId) return false;
+    if (eventWardFilter !== 'ALL' && ev.wardId !== eventWardFilter) return false;
+    if (eventTypeFilter !== 'ALL' && ev.type !== eventTypeFilter) return false;
+    if (eventQuery.trim()) {
+      const q = eventQuery.trim().toLowerCase();
+      if (
+        !ev.titleEn.toLowerCase().includes(q) &&
+        !ev.titleNe.includes(eventQuery.trim()) &&
+        !ev.toleId.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  const visibleNotices = state.notices.filter((n) => {
+    if (noticeChannelFilter !== 'ALL' && n.channel !== noticeChannelFilter) return false;
+    if (noticeQuery.trim() && !n.message.toLowerCase().includes(noticeQuery.trim().toLowerCase())) {
+      return false;
+    }
+    return true;
+  });
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -122,8 +151,42 @@ export default function EventsNoticesScreen() {
         </form>
 
         <div className="bg-white border border-[#e5e3dc] rounded-lg divide-y divide-[#eceae3]">
-          <div className="px-4 py-3">
+          <div className="px-4 py-3 space-y-2">
             <h3 className="text-sm font-semibold text-[#111315]">{et.scheduledTitle} ({visibleEvents.length})</h3>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="relative flex-1 min-w-[140px]">
+                <Search className="w-3.5 h-3.5 text-[#767b80] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={eventQuery}
+                  onChange={(e) => setEventQuery(e.target.value)}
+                  placeholder={t.filters.searchEventsPh}
+                  className="w-full pl-7 pr-2.5 py-1 border border-[#d4d2c9] rounded bg-[#faf9f5] focus:bg-white"
+                />
+              </div>
+              <select
+                aria-label={t.common.ward}
+                disabled={activeRole.wardRestricted}
+                value={eventWardFilter}
+                onChange={(e) => setEventWardFilter(e.target.value)}
+                className="px-2 py-1 border border-[#d4d2c9] rounded bg-white disabled:bg-[#f4f3ef]"
+              >
+                {!activeRole.wardRestricted && <option value="ALL">{t.common.allWards}</option>}
+                {state.wards.map((w) => <option key={w.id} value={w.id}>{w.id}</option>)}
+              </select>
+              <select
+                aria-label="Event type"
+                value={eventTypeFilter}
+                onChange={(e) => setEventTypeFilter(e.target.value)}
+                className="px-2 py-1 border border-[#d4d2c9] rounded bg-white"
+              >
+                <option value="ALL">{t.filters.allEventTypes}</option>
+                <option>Corner Meeting</option>
+                <option>Townhall</option>
+                <option>Rally</option>
+                <option>Door-to-Door</option>
+              </select>
+            </div>
           </div>
           {visibleEvents.map((ev) => (
             <div key={ev.id} className="p-4 text-xs space-y-1">
@@ -169,10 +232,33 @@ export default function EventsNoticesScreen() {
         </form>
 
         <div className="bg-white border border-[#e5e3dc] rounded-lg divide-y divide-[#eceae3]">
-          <div className="px-4 py-3">
-            <h3 className="text-sm font-semibold text-[#111315]">{et.recentNotices} ({state.notices.length})</h3>
+          <div className="px-4 py-3 space-y-2">
+            <h3 className="text-sm font-semibold text-[#111315]">{et.recentNotices} ({visibleNotices.length})</h3>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="relative flex-1 min-w-[140px]">
+                <Search className="w-3.5 h-3.5 text-[#767b80] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={noticeQuery}
+                  onChange={(e) => setNoticeQuery(e.target.value)}
+                  placeholder={t.filters.searchNoticesPh}
+                  className="w-full pl-7 pr-2.5 py-1 border border-[#d4d2c9] rounded bg-[#faf9f5] focus:bg-white"
+                />
+              </div>
+              <select
+                aria-label="Notice channel"
+                value={noticeChannelFilter}
+                onChange={(e) => setNoticeChannelFilter(e.target.value)}
+                className="px-2 py-1 border border-[#d4d2c9] rounded bg-white"
+              >
+                <option value="ALL">{t.filters.allChannels}</option>
+                <option>App + SMS</option>
+                <option>App Push</option>
+                <option>Local SMS Gateway</option>
+              </select>
+            </div>
           </div>
-          {state.notices.map((n) => (
+          {visibleNotices.map((n) => (
             <div key={n.id} className="p-4 text-xs space-y-1">
               <div className="flex items-center justify-between text-[11px] text-[#666b70]">
                 <span className="font-semibold text-[#19232f]">{n.channel} · {n.recipientsCount} {et.recipients}</span>

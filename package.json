@@ -22,6 +22,7 @@
   "author": "Arjun Gautam",
   "license": "MIT",
   "dependencies": {
+    "jspdf": "^4.2.1",
     "lucide-react": "^1.96.0",
     "maplibre-gl": "^6.23.1",
     "react": "^19.3.1",

@@ -5,7 +5,7 @@ export const ROLES = [
     nameNe: 'अभियान प्रबन्धक',
     scopeEn: 'All campaign data · Exports are audit-logged',
     scopeNe: 'सम्पूर्ण अभियान डाटा · निर्यात लग गरिन्छ',
-    allowedTabs: ['overview', 'map', 'field', 'voters', 'issues', 'finance', 'events', 'polling', 'admin'],
+    allowedTabs: ['overview', 'map', 'field', 'voters', 'issues', 'finance', 'events', 'polling', 'reports', 'admin'],
     wardRestricted: false,
   },
   {
@@ -14,7 +14,7 @@ export const ROLES = [
     nameNe: 'उम्मेदवार',
     scopeEn: 'Summaries for the whole campaign',
     scopeNe: 'अभियानको समग्र सारांश मात्र',
-    allowedTabs: ['overview', 'map', 'issues', 'finance', 'events', 'polling'],
+    allowedTabs: ['overview', 'map', 'issues', 'finance', 'events', 'polling', 'reports'],
     wardRestricted: false,
   },
   {
@@ -23,7 +23,7 @@ export const ROLES = [
     nameNe: 'वडा संयोजक (वडा ३)',
     scopeEn: 'Own ward only (Ward 3 · Nagaon) · Assign turfs & rate toles',
     scopeNe: 'आफ्नो वडा मात्र (वडा ३ · नगाउँ) · टोली र टोल मूल्याङ्कन',
-    allowedTabs: ['overview', 'map', 'field', 'voters', 'issues', 'events'],
+    allowedTabs: ['overview', 'map', 'field', 'voters', 'issues', 'events', 'reports'],
     wardRestricted: true,
     assignedWardId: 'W3',
   },
@@ -43,7 +43,7 @@ export const ROLES = [
     nameNe: 'आर्थिक अधिकारी',
     scopeEn: 'Finance & Paid Ads module only',
     scopeNe: 'आर्थिक तथा विज्ञापन मोड्युल मात्र',
-    allowedTabs: ['finance'],
+    allowedTabs: ['finance', 'reports'],
     wardRestricted: false,
   },
   {
@@ -52,7 +52,7 @@ export const ROLES = [
     nameNe: 'मतदान डेस्क',
     scopeEn: 'Station totals and incidents only',
     scopeNe: 'मतदान केन्द्र र घटना विवरण मात्र',
-    allowedTabs: ['polling'],
+    allowedTabs: ['polling', 'reports'],
     wardRestricted: false,
   },
   {

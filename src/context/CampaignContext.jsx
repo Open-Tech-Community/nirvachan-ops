@@ -33,7 +33,7 @@ const STORAGE_KEY = 'nirvachan_ops_demo_v4';
 export const PLATFORM_CONSOLE_ENABLED = false;
 
 const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
-const VALID_APP_TABS = ['overview', 'map', 'field', 'voters', 'issues', 'finance', 'events', 'polling', 'admin'];
+const VALID_APP_TABS = ['overview', 'map', 'field', 'voters', 'issues', 'finance', 'events', 'polling', 'reports', 'admin'];
 const VALID_PLATFORM_TABS = ['customers', 'billing', 'plans', 'audit'];
 
 function stripBase(pathname) {

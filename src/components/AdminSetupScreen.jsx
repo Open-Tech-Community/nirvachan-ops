@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { UserX, UserCheck, Trash2, DatabaseBackup, Plus, Upload } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { UserX, UserCheck, Trash2, DatabaseBackup, Plus, Upload, Search } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 import { LEVEL_LIMIT_PRESETS } from '../data/demoData';
 
@@ -37,6 +37,40 @@ export default function AdminSetupScreen() {
   const [volPhone, setVolPhone] = useState('');
   const [volWard, setVolWard] = useState('W3');
   const [volTurf, setVolTurf] = useState('Turf A');
+
+  const [teamWardFilter, setTeamWardFilter] = useState('ALL');
+  const [teamStatusFilter, setTeamStatusFilter] = useState('ALL');
+  const [teamQuery, setTeamQuery] = useState('');
+  const [auditQuery, setAuditQuery] = useState('');
+
+  const filteredVolunteers = useMemo(() => {
+    return state.volunteers.filter((v) => {
+      if (teamWardFilter !== 'ALL' && v.wardId !== teamWardFilter) return false;
+      if (teamStatusFilter !== 'ALL' && v.status !== teamStatusFilter) return false;
+      if (teamQuery.trim()) {
+        const q = teamQuery.trim().toLowerCase();
+        if (
+          !v.name.toLowerCase().includes(q) &&
+          !v.phone.toLowerCase().includes(q) &&
+          !v.turfName.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [state.volunteers, teamWardFilter, teamStatusFilter, teamQuery]);
+
+  const filteredAuditLogs = useMemo(() => {
+    if (!auditQuery.trim()) return state.auditLogs;
+    const q = auditQuery.trim().toLowerCase();
+    return state.auditLogs.filter(
+      (a) =>
+        a.user.toLowerCase().includes(q) ||
+        a.action.toLowerCase().includes(q) ||
+        a.record.toLowerCase().includes(q)
+    );
+  }, [state.auditLogs, auditQuery]);
 
   const handleLevelChange = (type) => {
     setLocalLevelType(type);
@@ -248,9 +282,32 @@ export default function AdminSetupScreen() {
       </div>
 
       <div className="bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-4">
-        <div className="border-b border-[#eceae3] pb-2.5">
-          <h2 className="text-sm font-semibold text-[#111315]">{at.teamTitle}</h2>
-          <p className="text-xs text-[#666b70]">{at.teamSubtitle}</p>
+        <div className="border-b border-[#eceae3] pb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-[#111315]">{at.teamTitle} ({filteredVolunteers.length})</h2>
+            <p className="text-xs text-[#666b70]">{at.teamSubtitle}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#767b80] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={teamQuery}
+                onChange={(e) => setTeamQuery(e.target.value)}
+                placeholder={t.filters.searchVolunteersPh}
+                className="pl-7 pr-2.5 py-1 border border-[#d4d2c9] rounded bg-[#faf9f5] focus:bg-white w-44"
+              />
+            </div>
+            <select aria-label={t.common.ward} value={teamWardFilter} onChange={(e) => setTeamWardFilter(e.target.value)} className="px-2 py-1 border border-[#d4d2c9] rounded bg-white">
+              <option value="ALL">{t.common.allWards}</option>
+              {state.wards.map((w) => <option key={w.id} value={w.id}>{w.id}</option>)}
+            </select>
+            <select aria-label={t.common.status} value={teamStatusFilter} onChange={(e) => setTeamStatusFilter(e.target.value)} className="px-2 py-1 border border-[#d4d2c9] rounded bg-white">
+              <option value="ALL">{t.filters.allStaffStatuses}</option>
+              <option value="active">{at.activeStatus}</option>
+              <option value="deactivated">{at.deactivatedStatus}</option>
+            </select>
+          </div>
         </div>
 
         <form onSubmit={handleAddVolunteer} className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 text-xs">
@@ -275,7 +332,7 @@ export default function AdminSetupScreen() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#eceae3]">
-              {state.volunteers.map((v) => (
+              {filteredVolunteers.map((v) => (
                 <tr key={v.id} className="hover:bg-[#faf9f5]">
                   <td className="px-4 py-2">
                     <div className="font-semibold text-[#111315]">{v.name}</div>
@@ -313,8 +370,18 @@ export default function AdminSetupScreen() {
       </div>
 
       <div className="bg-white border border-[#e5e3dc] rounded-lg overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#eceae3]">
-          <h3 className="text-sm font-semibold text-[#111315]">{at.auditLogTitle} ({state.auditLogs.length})</h3>
+        <div className="px-4 py-3 border-b border-[#eceae3] flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-[#111315]">{at.auditLogTitle} ({filteredAuditLogs.length})</h3>
+          <div className="relative text-xs">
+            <Search className="w-3.5 h-3.5 text-[#767b80] absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={auditQuery}
+              onChange={(e) => setAuditQuery(e.target.value)}
+              placeholder={t.filters.searchAuditPh}
+              className="pl-7 pr-2.5 py-1 border border-[#d4d2c9] rounded bg-[#faf9f5] focus:bg-white w-56"
+            />
+          </div>
         </div>
         <div className="overflow-x-auto max-h-60 overflow-y-auto">
           <table className="w-full text-left text-xs">
@@ -327,7 +394,7 @@ export default function AdminSetupScreen() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#eceae3]">
-              {state.auditLogs.map((a) => (
+              {filteredAuditLogs.map((a) => (
                 <tr key={a.id} className="hover:bg-[#faf9f5]">
                   <td className="px-4 py-2 font-mono text-[11px] text-[#666b70]">{a.time}</td>
                   <td className="px-4 py-2 font-medium text-[#111315]">{a.user}</td>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, CheckCircle2, UserCheck, FileCheck2 } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 
@@ -42,6 +42,31 @@ export default function PollingDeskScreen() {
   const [incStationId, setIncStationId] = useState('PS7');
   const [incSeverity, setIncSeverity] = useState('medium');
   const [incTitle, setIncTitle] = useState('');
+
+  const [stationWardFilter, setStationWardFilter] = useState('ALL');
+  const [stationStatusFilter, setStationStatusFilter] = useState('ALL');
+  const [agentStatusFilter, setAgentStatusFilter] = useState('ALL');
+  const [incSeverityFilter, setIncSeverityFilter] = useState('ALL');
+  const [incStatusFilter, setIncStatusFilter] = useState('ALL');
+
+  const visibleStations = useMemo(() => {
+    return state.pollingStations.filter((ps) => {
+      if (stationWardFilter !== 'ALL' && ps.wardId !== stationWardFilter) return false;
+      if (stationStatusFilter !== 'ALL' && ps.status !== stationStatusFilter) return false;
+      if (agentStatusFilter === 'checked' && !ps.agentCheckedIn) return false;
+      if (agentStatusFilter === 'pending' && ps.agentCheckedIn) return false;
+      return true;
+    });
+  }, [state.pollingStations, stationWardFilter, stationStatusFilter, agentStatusFilter]);
+
+  const visibleIncidents = useMemo(() => {
+    return state.incidents.filter((inc) => {
+      if (stationWardFilter !== 'ALL' && inc.wardId !== stationWardFilter) return false;
+      if (incSeverityFilter !== 'ALL' && inc.severity !== incSeverityFilter) return false;
+      if (incStatusFilter !== 'ALL' && inc.status !== incStatusFilter) return false;
+      return true;
+    });
+  }, [state.incidents, stationWardFilter, incSeverityFilter, incStatusFilter]);
 
   useEffect(() => {
     if (!selectedStation) return;
@@ -141,8 +166,25 @@ export default function PollingDeskScreen() {
         <div className="lg:col-span-7 space-y-5">
           {/* Stations & Booth Agents Table */}
           <div className="bg-white border border-[#e5e3dc] rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#eceae3]">
-              <h3 className="text-sm font-semibold text-[#111315]">{pt.stationsTitle}</h3>
+            <div className="px-4 py-3 border-b border-[#eceae3] flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-[#111315]">{pt.stationsTitle} ({visibleStations.length})</h3>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <select aria-label={t.common.ward} value={stationWardFilter} onChange={(e) => setStationWardFilter(e.target.value)} className="px-2 py-1 border border-[#d4d2c9] rounded bg-white">
+                  <option value="ALL">{t.common.allWards}</option>
+                  {state.wards.map((w) => <option key={w.id} value={w.id}>{w.id}</option>)}
+                </select>
+                <select aria-label={t.common.status} value={stationStatusFilter} onChange={(e) => setStationStatusFilter(e.target.value)} className="px-2 py-1 border border-[#d4d2c9] rounded bg-white">
+                  <option value="ALL">{t.filters.allStationStatuses}</option>
+                  <option value="normal">{pt.statusNormal}</option>
+                  <option value="attention">{pt.statusAttention}</option>
+                  <option value="incident">{pt.statusIncident}</option>
+                </select>
+                <select aria-label={pt.agentCol} value={agentStatusFilter} onChange={(e) => setAgentStatusFilter(e.target.value)} className="px-2 py-1 border border-[#d4d2c9] rounded bg-white">
+                  <option value="ALL">{t.filters.allAgents}</option>
+                  <option value="checked">{t.filters.checkedInOnly}</option>
+                  <option value="pending">{t.filters.pendingAgentOnly}</option>
+                </select>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -157,7 +199,7 @@ export default function PollingDeskScreen() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#eceae3]">
-                  {state.pollingStations.map((ps) => {
+                  {visibleStations.map((ps) => {
                     const pct = Math.round((ps.turnoutReported / ps.registeredVoters) * 100);
                     return (
                       <tr
@@ -354,9 +396,25 @@ export default function PollingDeskScreen() {
 
           {/* Station Incidents */}
           <div className="bg-white border border-[#e5e3dc] rounded-lg p-4 space-y-3">
-            <h3 className="text-sm font-semibold text-[#111315]">
-              {pt.incidentsTitle} ({state.incidents.filter((i) => i.status !== 'resolved').length} {pt.openSuffix})
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-[#111315]">
+                {pt.incidentsTitle} ({visibleIncidents.filter((i) => i.status !== 'resolved').length} {pt.openSuffix})
+              </h3>
+              <div className="flex items-center gap-1.5 text-[11px]">
+                <select aria-label="Incident severity filter" value={incSeverityFilter} onChange={(e) => setIncSeverityFilter(e.target.value)} className="px-2 py-1 border border-[#d4d2c9] rounded bg-white">
+                  <option value="ALL">{t.filters.allSeverities}</option>
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+                <select aria-label="Incident status filter" value={incStatusFilter} onChange={(e) => setIncStatusFilter(e.target.value)} className="px-2 py-1 border border-[#d4d2c9] rounded bg-white">
+                  <option value="ALL">{t.filters.allIncidentStatuses}</option>
+                  <option value="open">{pt.incStatusOpen}</option>
+                  <option value="dispatched">{pt.incStatusDispatched}</option>
+                  <option value="resolved">{pt.incStatusResolved}</option>
+                </select>
+              </div>
+            </div>
             <form onSubmit={handleAddIncident} className="space-y-2 pb-2 border-b border-[#eceae3]">
               <div className="grid grid-cols-2 gap-2">
                 <select
@@ -396,7 +454,7 @@ export default function PollingDeskScreen() {
             </form>
 
             <div className="space-y-2 max-h-56 overflow-y-auto">
-              {state.incidents.map((inc) => (
+              {visibleIncidents.map((inc) => (
                 <div key={inc.id} className="bg-[#faf9f5] border border-[#e5e3dc] rounded p-2.5 text-xs space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="font-mono font-semibold text-[#111315]">

@@ -8,6 +8,7 @@ import {
   Wallet,
   CalendarDays,
   Vote,
+  FileBarChart2,
   Settings2,
   Wifi,
   WifiOff,
@@ -41,7 +42,7 @@ const NAV_GROUPS = [
   {
     labelEn: 'Ground Issues & Desk',
     labelNe: 'मुद्दा र डेस्क',
-    keys: ['issues', 'finance', 'events', 'polling', 'admin'],
+    keys: ['issues', 'finance', 'events', 'polling', 'reports', 'admin'],
   },
 ];
 
@@ -54,6 +55,7 @@ const TAB_ICONS = {
   finance: Wallet,
   events: CalendarDays,
   polling: Vote,
+  reports: FileBarChart2,
   admin: Settings2,
 };
 

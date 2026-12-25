@@ -2,7 +2,20 @@ import { describe, it, expect } from 'vitest';
 import { isTimestampAllowedInWindow } from '../../context/CampaignContext';
 import { adToBs, formatDualDate, formatNPR, toNepaliDigits, daysBetween } from '../bsDate';
 import { parseSanitizedVoterCsv, parseGeoJsonToles } from '../importers';
-import { INITIAL_WARDS, INITIAL_POLLING_STATIONS } from '../../data/demoData';
+import { buildCampaignInsights } from '../reportInsights';
+import {
+  INITIAL_WARDS,
+  INITIAL_TOLES,
+  INITIAL_POLLING_STATIONS,
+  INITIAL_VISITS,
+  INITIAL_ISSUES,
+  INITIAL_FOLLOWUPS,
+  INITIAL_TRANSACTIONS,
+  INITIAL_ADS,
+  INITIAL_EVENTS,
+  INITIAL_INCIDENTS,
+  INITIAL_CAMPAIGN_CONFIG,
+} from '../../data/demoData';
 
 describe('Campaign Window Compliance (isTimestampAllowedInWindow)', () => {
   const electionDate = '2027-04-28';
@@ -108,5 +121,55 @@ describe('GeoJSON Tole Importer', () => {
     // Ensures ring was automatically closed
     expect(res.toles[0].geoPolygon[0]).toHaveLength(5);
     expect(res.toles[0].polygon.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Campaign Report Insights Builder (buildCampaignInsights)', () => {
+  const sampleState = {
+    config: INITIAL_CAMPAIGN_CONFIG,
+    wards: INITIAL_WARDS,
+    toles: INITIAL_TOLES,
+    pollingStations: INITIAL_POLLING_STATIONS,
+    visits: INITIAL_VISITS,
+    issues: INITIAL_ISSUES,
+    followUps: INITIAL_FOLLOWUPS,
+    transactions: INITIAL_TRANSACTIONS,
+    ads: INITIAL_ADS,
+    events: INITIAL_EVENTS,
+    incidents: INITIAL_INCIDENTS,
+  };
+
+  it('scopes coverage, issues, and polling insights when filtered to a single ward', () => {
+    const res = buildCampaignInsights(
+      sampleState,
+      { wardId: 'W3', rating: 'ALL', issueStatus: 'ALL', post: 'ALL' },
+      { dateAd: '2027-04-19' }
+    );
+
+    expect(res.wardRows).toHaveLength(1);
+    expect(res.wardRows[0].id).toBe('W3');
+    expect(res.filtered.toles.every((tl) => tl.wardId === 'W3')).toBe(true);
+    expect(res.filtered.pollingStations).toHaveLength(2);
+    expect(res.insights.some((i) => i.id === 'INS-CONTESTED')).toBe(true);
+    expect(res.insights.some((i) => i.id === 'INS-POLLING')).toBe(true);
+  });
+
+  it('respects date range, post filter, and practice visit exclusion', () => {
+    const res = buildCampaignInsights(
+      sampleState,
+      {
+        wardId: 'ALL',
+        post: 'Ward Chair',
+        dateFrom: '2027-04-16',
+        dateTo: '2027-04-19',
+        includeTraining: false,
+      },
+      { dateAd: '2027-04-19' }
+    );
+
+    expect(res.filtered.visits.every((v) => !v.isTraining)).toBe(true);
+    expect(res.filtered.transactions.every((tx) => tx.candidatePost === 'Ward Chair')).toBe(true);
+    expect(res.summary.spendByPost.Mayor).toBe(0);
+    expect(res.summary.spendByPost['Ward Chair']).toBe(76000);
   });
 });

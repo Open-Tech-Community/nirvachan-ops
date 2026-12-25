@@ -52,6 +52,7 @@ This project is released openly as a small contribution toward closing the **qua
 | `/app/finance` | Finance & Ads | Income/expense ledger, 80% ceiling alerts, >NPR 25,000 cash alerts, paid online ads, CSV export |
 | `/app/events` | Events & Notices | Campaign-window-locked event scheduler & volunteer-only notices |
 | `/app/polling` | Polling Day Desk | Station turnout, booth agent check-in & *Muchulka* status, editable 7-position ballot tallies, and outside-station incident tracking |
+| `/app/reports` | Reports & Insights | Multi-filter campaign analytics (ward, date range, tole rating, issue stage, candidate post), automated operational insights, and downloadable Unicode-safe PDFs |
 | `/app/admin` | Campaign Setup & Team | Self-service local-level setup, GeoJSON boundary & privacy-stripped voter CSV imports, volunteer onboarding/remote sign-out, 30-day erasure, audit log |
 | `/platform/` | Platform Operator Panel | **Locked** (`PLATFORM_CONSOLE_ENABLED = false` in `src/context/CampaignContext.jsx`) for operator-only enablement later |
 
@@ -72,6 +73,7 @@ On the sign-in page, click **Enter as Demo Campaign Admin** or sign in with:
 - **React 19** + **Vite 8**
 - **Tailwind CSS v4** (`@tailwindcss/vite`)
 - **MapLibre GL JS** + **OpenStreetMap** vector tiles ([OpenFreeMap](https://openfreemap.org/) `positron` & `liberty` styles) with GeoJSON ward/tole layers and offline local-GeoJSON / schematic SVG fallback
+- **jsPDF** for downloadable English & Nepali Unicode campaign PDF reports
 - **Lucide React** icons
 - **Typography:** `IBM Plex Sans`, `Newsreader`, `IBM Plex Mono`, and `Noto Sans Devanagari`
 
@@ -135,7 +137,9 @@ This repository includes [`.github/workflows/deploy-pages.yml`](./.github/workfl
     ├── utils/
     │   ├── bsDate.js                 # Bikram Sambat (2083/2084) & NPR formatters
     │   ├── importers.js              # Sanitized voter CSV & GeoJSON tole parsers
-    │   └── __tests__/                # Vitest unit tests for compliance & importers
+    │   ├── reportInsights.js         # Filtered campaign insight & KPI aggregator
+    │   ├── reportPdf.js              # Multi-page Unicode PDF generator (jsPDF)
+    │   └── __tests__/                # Vitest unit tests for compliance, importers & reports
     └── components/
         ├── Layout.jsx                  # Authenticated sidebar shell & role/clock simulators
         ├── LoginScreen.jsx             # Private login & 1-click demo access
@@ -149,6 +153,7 @@ This repository includes [`.github/workflows/deploy-pages.yml`](./.github/workfl
         ├── FinanceScreen.jsx
         ├── EventsNoticesScreen.jsx
         ├── PollingDeskScreen.jsx
+        ├── ReportsScreen.jsx           # Filtered insights, ward/finance breakdowns & PDF download
         ├── AdminSetupScreen.jsx
         ├── PlatformAdminScreen.jsx     # Platform customers & billing console (locked by default)
         └── PlatformLockedScreen.jsx    # Operator-only lock screen for /platform/

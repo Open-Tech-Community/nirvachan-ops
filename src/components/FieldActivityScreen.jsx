@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { RefreshCw, Clock, CheckCircle2, AlertOctagon } from 'lucide-react';
+import { RefreshCw, Clock, CheckCircle2, AlertOctagon, Search } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 
 export default function FieldActivityScreen() {
@@ -20,6 +20,9 @@ export default function FieldActivityScreen() {
   const [visitStatus, setVisitStatus] = useState('met');
   const [customTime, setCustomTime] = useState('');
   const [includeTraining, setIncludeTraining] = useState(false);
+  const [visitToleFilter, setVisitToleFilter] = useState('ALL');
+  const [visitStatusFilter, setVisitStatusFilter] = useState('ALL');
+  const [visitQuery, setVisitQuery] = useState('');
 
   const selectedTole = availableToles.find((tl) => tl.id === selectedToleId) || availableToles[0];
 
@@ -55,6 +58,17 @@ export default function FieldActivityScreen() {
   const visibleVisits = state.visits.filter((v) => {
     if (!includeTraining && v.isTraining) return false;
     if (activeRole.wardRestricted && v.wardId !== activeRole.assignedWardId) return false;
+    if (visitToleFilter !== 'ALL' && v.toleId !== visitToleFilter) return false;
+    if (visitStatusFilter !== 'ALL' && v.status !== visitStatusFilter) return false;
+    if (visitQuery.trim()) {
+      const q = visitQuery.trim().toLowerCase();
+      if (
+        !v.houseLabel.toLowerCase().includes(q) &&
+        !v.volunteerName.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+    }
     return true;
   });
 
@@ -239,8 +253,44 @@ export default function FieldActivityScreen() {
       </div>
 
       <div className="bg-white border border-[#e5e3dc] rounded-lg overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#eceae3]">
+        <div className="px-4 py-3 border-b border-[#eceae3] flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-[#111315]">{ft.recentVisits} ({visibleVisits.length})</h3>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#767b80] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={visitQuery}
+                onChange={(e) => setVisitQuery(e.target.value)}
+                placeholder={t.filters.searchVisitsPh}
+                className="pl-7 pr-2.5 py-1 border border-[#d4d2c9] rounded bg-[#faf9f5] focus:bg-white w-44"
+              />
+            </div>
+            <select
+              aria-label={ft.tole}
+              value={visitToleFilter}
+              onChange={(e) => setVisitToleFilter(e.target.value)}
+              className="px-2 py-1 border border-[#d4d2c9] rounded bg-white"
+            >
+              <option value="ALL">{t.filters.allToles}</option>
+              {availableToles.map((tl) => (
+                <option key={tl.id} value={tl.id}>
+                  {tl.wardId} · {lang === 'ne' ? tl.nameNe : tl.nameEn}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label={ft.outcome}
+              value={visitStatusFilter}
+              onChange={(e) => setVisitStatusFilter(e.target.value)}
+              className="px-2 py-1 border border-[#d4d2c9] rounded bg-white"
+            >
+              <option value="ALL">{t.filters.allOutcomes}</option>
+              <option value="met">{t.visitStatuses.met}</option>
+              <option value="not_home">{t.visitStatuses.not_home}</option>
+              <option value="do_not_visit">{t.visitStatuses.do_not_visit}</option>
+            </select>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
