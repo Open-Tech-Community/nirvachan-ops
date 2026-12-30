@@ -6,6 +6,7 @@ from typing import Any, Dict, Optional
 
 from sqlalchemy.orm import Session
 
+from app.dependencies import NEPAL_TZ
 from app.models import (
     AuditLog,
     DeviceWipe,
@@ -23,6 +24,7 @@ from app.models import (
     User,
     Visit,
     Volunteer,
+    VolunteerShift,
     Ward,
 )
 
@@ -280,6 +282,14 @@ def serialize_event(ev: Event) -> Dict[str, Any]:
     }
 
 
+def _format_sync_ts(dt: Optional[datetime]) -> str:
+    if not dt:
+        return "Never"
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(NEPAL_TZ)
+    return dt.strftime("%Y-%m-%d %H:%M")
+
+
 def serialize_volunteer(vol: Volunteer) -> Dict[str, Any]:
     return {
         "id": vol.short_id,
@@ -288,10 +298,28 @@ def serialize_volunteer(vol: Volunteer) -> Dict[str, Any]:
         "wardId": vol.ward_code,
         "turfName": vol.turf_name,
         "status": vol.status,
+        "userId": vol.user_id,
         "devicePendingWipe": vol.device_pending_wipe,
-        "lastSync": (
-            vol.last_sync_at.strftime("%Y-%m-%d %H:%M") if vol.last_sync_at else "Never"
-        ),
+        "lastSync": _format_sync_ts(vol.last_sync_at),
+    }
+
+
+def serialize_shift(
+    shift: VolunteerShift,
+    volunteer_short_id: str,
+    volunteer_name: str = "",
+) -> Dict[str, Any]:
+    return {
+        "id": shift.short_id,
+        "volunteerId": volunteer_short_id,
+        "volunteerName": volunteer_name,
+        "userId": shift.user_id,
+        "wardId": shift.ward_code,
+        "toleId": shift.tole_id,
+        "startedAt": shift.started_at.strftime("%Y-%m-%dT%H:%M:%S"),
+        "endedAt": shift.ended_at.strftime("%Y-%m-%dT%H:%M:%S") if shift.ended_at else None,
+        "durationMinutes": shift.duration_minutes,
+        "isTraining": shift.is_training,
     }
 
 

@@ -33,8 +33,8 @@ This project is released openly as a contribution toward closing the **quality-s
 - **Zero Voter Political Profiling:** `voters` stores **only** `name_en`, `name_ne`, `voter_number`, `ward_code`, and `polling_station_id`. CSV voter-roll imports (`POST /api/v1/voters/import-csv`) strip disallowed PII/political columns (`phone`, `citizenship`, `dob`, `caste`, `religion`, `party`, etc.) and record stripped headers to `audit_logs`.
 - **Door-to-Door Status Only & Campaign Window Lock:** Visits store `met | not_home | do_not_visit` only. Real visits (`isTraining = false`) and events are validated server-side against the 17-day campaign window, `07:00`–`19:00` `Asia/Kathmandu` hours, and the 48-hour silence period. Offline sync (`POST /api/v1/sync`) is idempotent via `clientOfflineId` and isolates window violations in `rejected_visits`.
 - **Code of Conduct Limits:** Turf team size is capped at `1 <= teamSize <= 25`, cash income `> NPR 25,000` triggers compliance alerts, and candidate-post spend ceilings flag `>= 80%`.
-- **Explicit Nepali Consent & 30-Day Post-Results Erasure:** Follow-up callbacks require `consentGiven = true` and `consentTextNe`. Deleting a follow-up or deactivating a volunteer queues a `device_wipes` record for offline devices, and `POST /api/v1/admin/post-results-erasure` (plus a daily `systemd` maintenance timer) purges voter, visit, and follow-up tables 30 days after `results_date_ad` while retaining statutory finance, ad, anonymized issue, and audit records.
-- **Role-Based & Ward-Scoped Access:** Supports Campaign Manager, Candidate, Ward Coordinator (own ward), Volunteer (own ward), Finance Officer, Polling Desk, System Admin (`403 Forbidden` on voter records), and an opt-in Platform Operator Console (`PLATFORM_CONSOLE_ENABLED=false` by default).
+- **Explicit Nepali Consent & 30-Day Post-Results Erasure:** Follow-up callbacks require `consentGiven = true` and `consentTextNe`. Deleting a follow-up or deactivating a volunteer queues a `device_wipes` record for offline devices, and `POST /api/v1/admin/post-results-erasure` (plus a daily `systemd` maintenance timer) purges voter, visit, volunteer shift, and follow-up tables 30 days after `results_date_ad` while retaining statutory finance, ad, anonymized issue, and audit records.
+- **Role-Based & Ward-Scoped Access & Alert Center:** Supports Campaign Manager, Candidate, Ward Coordinator (own ward), Volunteer (own ward), Finance Officer, Polling Desk, System Admin (`403 Forbidden` on voter records), and an opt-in Platform Operator Console (`PLATFORM_CONSOLE_ENABLED=false` by default). The global header notification bell surfaces role-scoped compliance and operational alerts (`alerts`) plus a quick Code of Conduct reference modal.
 - **Bilingual & Dual-Calendar:** Supports English and Nepali Unicode (`नेपाली`) with Bikram Sambat (`2083/2084 BS`) + Gregorian (`AD`) dates and `NPR` formatting.
 
 ---
@@ -45,9 +45,9 @@ This project is released openly as a contribution toward closing the **quality-s
 | --- | --- | --- |
 | `/` / `/login` | Private Campaign Sign In | Staff login (Argon2 + JWT + TOTP 2FA) & optional demo quick-access when `VITE_DEMO_MODE=true` |
 | `/public` | Public Candidate Website | Open to voters (manifesto, rate-limited station finder, live ground issues, events, ad/spend disclosures, consent-gated issue form) |
-| `/app/overview` | Today's Briefing | Authenticated staff (days to polling, coverage, spend, priority toles, 2022/2084 targets) |
+| `/app/overview` | Today's Briefing | Authenticated staff (48h silence period & pace banner, `7d`/`14d`/`30d`/`Window` KPI ledger, inline SVG daily activity & outcome charts, pre-silence/sync readiness checklist, top volunteers, recent field feed, priority toles, 2022/2084 targets) |
 | `/app/map` | Ward & Walk Sheets | Interactive MapLibre GL JS + OpenStreetMap vector map, GeoJSON boundary imports, schematic SVG fallback, printable walk sheets, ≤25 turf assignments |
-| `/app/field` | Field Log & Sync | Household visit capture, persistent offline queue, sync validation, rejected visits log |
+| `/app/field` | Field Log & Sync | Volunteer shift check-in/check-out tracker, household visit capture, persistent offline queue, sync validation (`lastSyncAt` tracking), rejected visits log |
 | `/app/voters` | Voter Station Finder | Search by Name / Voter Number + printable neutral voter slip (*मतदाता पर्ची*), audit-logged |
 | `/app/issues` | Ground Issues Desk | Case resolution workflow + Nepali consent-gated callbacks & device wipe propagation |
 | `/app/finance` | Finance & Ads | Income/expense ledger, 80% ceiling alerts, >NPR 25,000 cash alerts, paid online ads, CSV export |
@@ -77,7 +77,7 @@ This project is released openly as a contribution toward closing the **quality-s
 │   │   ├── components/        # All private, public, and platform screens
 │   │   ├── data/              # Kirtipur 2084 demo preset
 │   │   ├── i18n/              # English & Nepali translations
-│   │   └── utils/             # Bikram Sambat helpers, CSV/GeoJSON importers, insights & PDF export
+│   │   └── utils/             # Bikram Sambat helpers, CSV/GeoJSON importers, dashboard metrics, insights & PDF export
 │   ├── screenshots/
 │   └── .env.example
 ├── backend/                   # FastAPI + PostgreSQL API
@@ -85,7 +85,7 @@ This project is released openly as a contribution toward closing the **quality-s
 │   ├── app/
 │   │   ├── models/            # SQLAlchemy 2.0 domain models
 │   │   ├── schemas/           # Pydantic v2 camelCase schemas
-│   │   ├── services/          # Window compliance, importers, insights, encrypted backups
+│   │   ├── services/          # Window compliance, importers, dashboard metrics, insights, encrypted backups
 │   │   ├── routers/           # /api/v1/* endpoints
 │   │   ├── cli.py             # seed-demo, seed-initial, run-maintenance
 │   │   └── main.py            # FastAPI app factory

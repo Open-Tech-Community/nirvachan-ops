@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   LayoutDashboard,
   Map,
@@ -28,6 +28,9 @@ import {
   ChevronDown,
   ChevronUp,
   Menu,
+  Bell,
+  HelpCircle,
+  ShieldCheck,
 } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 import { ROLES, CLOCK_SCENARIOS } from '../data/demoData';
@@ -66,6 +69,7 @@ export default function Layout({ children }) {
     isDemoMode,
     activeRole,
     activeClock,
+    globalAlerts,
     toast,
     setToast,
     setLang,
@@ -82,10 +86,27 @@ export default function Layout({ children }) {
 
   const [simOpen, setSimOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const alertsRef = useRef(null);
+
+  useEffect(() => {
+    if (!alertsOpen) return;
+    const onDocClick = (e) => {
+      if (alertsRef.current && !alertsRef.current.contains(e.target)) {
+        setAlertsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [alertsOpen]);
 
   const lang = state.lang;
   const isWindowOpen = activeClock.windowState === 'ACTIVE';
   const pendingCount = state.offlineQueue.length + state.pendingDeviceWipes.length;
+  const actionableAlertsCount = (globalAlerts || []).filter(
+    (a) => a.severity === 'critical' || a.severity === 'warning'
+  ).length;
 
   const sidebarBody = (
     <div className="flex flex-col h-full bg-[#19232f] text-[#d8dee6] select-none">
@@ -230,7 +251,7 @@ export default function Layout({ children }) {
           </div>
         )}
 
-        {/* Signed in user + Sign Out */}
+        {/* Signed in user + Sign Out + Help */}
         <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="text-xs font-medium text-white truncate">
@@ -238,14 +259,25 @@ export default function Layout({ children }) {
             </p>
             <p className="text-[10px] text-[#7e8b9b] truncate">{state.authUser?.email}</p>
           </div>
-          <button
-            type="button"
-            onClick={logout}
-            title={t.common.signOut}
-            className="p-1.5 rounded bg-white/5 hover:bg-[#9e1b24] text-[#b5c0cd] hover:text-white transition cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setHelpOpen(true)}
+              title={t.layout.helpBtn}
+              aria-label={t.layout.helpBtn}
+              className="p-1.5 rounded bg-white/5 hover:bg-white/15 text-[#b5c0cd] hover:text-white transition cursor-pointer"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              title={t.common.signOut}
+              className="p-1.5 rounded bg-white/5 hover:bg-[#9e1b24] text-[#b5c0cd] hover:text-white transition cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -325,6 +357,90 @@ export default function Layout({ children }) {
               {t.common.publicWebsite}
             </button>
 
+            {/* Compliance & Ops Notification Bell */}
+            <div className="relative" ref={alertsRef}>
+              <button
+                type="button"
+                onClick={() => setAlertsOpen((v) => !v)}
+                aria-label={t.layout.alertsBtn}
+                title={t.layout.alertsTitle}
+                className="relative inline-flex items-center justify-center p-1.5 rounded border border-[#dcdad2] bg-white hover:bg-[#faf9f6] text-[#2d3136] cursor-pointer"
+              >
+                <Bell className="w-4 h-4 text-[#19232f]" />
+                {actionableAlertsCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#9e1b24] text-white text-[10px] font-mono font-bold flex items-center justify-center leading-none">
+                    {actionableAlertsCount}
+                  </span>
+                )}
+              </button>
+
+              {alertsOpen && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-[#dcdad2] rounded-lg shadow-xl z-40 overflow-hidden">
+                  <div className="px-3.5 py-2.5 bg-[#faf9f5] border-b border-[#eceae3] flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#111315]">
+                      {t.layout.alertsTitle}
+                    </span>
+                    <span className="text-[11px] font-mono text-[#666b70]">
+                      {(globalAlerts || []).length}
+                    </span>
+                  </div>
+                  <div className="max-h-80 overflow-y-auto divide-y divide-[#eceae3]">
+                    {(!globalAlerts || globalAlerts.length === 0) ? (
+                      <div className="px-4 py-6 text-center text-xs text-[#155739] flex flex-col items-center gap-1.5">
+                        <CheckCircle2 className="w-5 h-5" />
+                        <span>{t.layout.alertsAllClear}</span>
+                      </div>
+                    ) : (
+                      globalAlerts.map((al) => {
+                        const sevStyle =
+                          al.severity === 'critical'
+                            ? 'text-[#9e1b24] bg-[#fdf2f2]'
+                            : al.severity === 'warning'
+                            ? 'text-[#9a5b13] bg-[#fdf5e6]'
+                            : 'text-[#19232f] bg-[#f4f3ef]';
+                        return (
+                          <button
+                            key={al.id}
+                            type="button"
+                            onClick={() => {
+                              if (activeRole.allowedTabs.includes(al.targetTab)) {
+                                setActiveTab(al.targetTab);
+                              }
+                              setAlertsOpen(false);
+                            }}
+                            className="w-full text-left px-3.5 py-2.5 hover:bg-[#faf9f5] transition flex items-start gap-2.5 cursor-pointer"
+                          >
+                            <span className={`p-1 rounded shrink-0 mt-0.5 ${sevStyle}`}>
+                              {al.severity === 'critical' ? (
+                                <XCircle className="w-3.5 h-3.5" />
+                              ) : al.severity === 'warning' ? (
+                                <AlertTriangle className="w-3.5 h-3.5" />
+                              ) : (
+                                <Info className="w-3.5 h-3.5" />
+                              )}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-xs font-semibold text-[#111315] truncate">
+                                  {lang === 'ne' ? al.titleNe : al.titleEn}
+                                </p>
+                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#f4f3ef] text-[#4a4f55] shrink-0">
+                                  {al.count}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#666b70] mt-0.5 leading-snug">
+                                {lang === 'ne' ? al.detailNe : al.detailEn}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => setLang(lang === 'en' ? 'ne' : 'en')}
@@ -357,6 +473,44 @@ export default function Layout({ children }) {
         {/* Workspace Content */}
         <main className="flex-1 px-4 sm:px-6 py-5 max-w-[1320px] w-full">{children}</main>
       </div>
+
+      {/* Code of Conduct & Compliance Quick Modal */}
+      {helpOpen && (
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#e5e3dc] rounded-lg max-w-lg w-full shadow-2xl overflow-hidden">
+            <div className="px-4 py-3 bg-[#19232f] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#f3d078]" />
+                <h2 className="text-sm font-semibold">{t.layout.helpTitle}</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHelpOpen(false)}
+                className="text-white/70 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-2.5 max-h-[75vh] overflow-y-auto">
+              {(t.layout.helpRules || []).map((rule) => (
+                <div key={rule.title} className="p-2.5 rounded bg-[#faf9f5] border border-[#eceae3]">
+                  <p className="text-xs font-semibold text-[#111315]">{rule.title}</p>
+                  <p className="text-[11px] text-[#4a4f55] mt-0.5 leading-relaxed">{rule.desc}</p>
+                </div>
+              ))}
+            </div>
+            <div className="px-4 py-2.5 bg-[#faf9f5] border-t border-[#eceae3] flex justify-end">
+              <button
+                type="button"
+                onClick={() => setHelpOpen(false)}
+                className="px-3 py-1.5 rounded bg-[#19232f] text-white text-xs font-semibold cursor-pointer"
+              >
+                {t.common.close}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Toast */}
       {toast && (

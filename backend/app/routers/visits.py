@@ -5,9 +5,11 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.dependencies import (
+    api_error,
     enforce_ward_read_scope,
     enforce_ward_write_scope,
     get_campaign_clock,
@@ -24,18 +26,63 @@ from app.models import (
     User,
     Visit,
     Volunteer,
+    VolunteerShift,
 )
-from app.schemas.campaign import OfflineSyncRequest, VisitCreate
+from app.schemas.campaign import (
+    OfflineSyncRequest,
+    ShiftCheckInRequest,
+    ShiftCheckOutRequest,
+    VisitCreate,
+)
 from app.services.compliance import is_timestamp_allowed_in_window
 from app.services.serializers import (
     append_audit_log,
     serialize_rejected_visit,
+    serialize_shift,
     serialize_tole,
     serialize_visit,
     serialize_wipe,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["visits"])
+
+
+def _resolve_volunteer_for_user(
+    db: Session, tenant_id: str, user: User
+) -> Optional[Volunteer]:
+    vol = (
+        db.query(Volunteer)
+        .filter(Volunteer.tenant_id == tenant_id, Volunteer.user_id == user.id)
+        .first()
+    )
+    if vol:
+        return vol
+
+    name_clean = (user.name_en or "").strip().lower()
+    if name_clean:
+        vol = (
+            db.query(Volunteer)
+            .filter(
+                Volunteer.tenant_id == tenant_id,
+                func.lower(Volunteer.name) == name_clean,
+            )
+            .first()
+        )
+        if vol:
+            return vol
+        if "(" in name_clean:
+            base_name = name_clean.split("(", 1)[0].strip()
+            vol = (
+                db.query(Volunteer)
+                .filter(
+                    Volunteer.tenant_id == tenant_id,
+                    func.lower(Volunteer.name) == base_name,
+                )
+                .first()
+            )
+            if vol:
+                return vol
+    return None
 
 
 def _apply_visit_to_tole(tole: Tole, status_val: str, is_training: bool) -> None:
@@ -189,6 +236,10 @@ def record_visit(
     db.add(visit)
     _apply_visit_to_tole(tole, payload.status, payload.is_training)
 
+    matched_vol = _resolve_volunteer_for_user(db, tenant_id, user)
+    if matched_vol:
+        matched_vol.last_sync_at = clock
+
     append_audit_log(
         db,
         tenant_id=tenant_id,
@@ -307,6 +358,10 @@ def sync_offline_queue(
     for vol in deactivated_vols:
         vol.device_pending_wipe = False
 
+    matched_vol = _resolve_volunteer_for_user(db, tenant_id, user)
+    if matched_vol:
+        matched_vol.last_sync_at = clock
+
     summary = (
         f"Synced {len(accepted)} valid, rejected {len(rejected)} window-violating, "
         f"pushed {len(wipes_out)} device wipe(s)."
@@ -327,4 +382,204 @@ def sync_offline_queue(
         "rejected": rejected,
         "pendingDeviceWipes": wipes_out,
         "updatedToles": [serialize_tole(tl) for tl in toles_by_short.values()],
+    }
+
+
+@router.get("/volunteers/shifts")
+def list_volunteer_shifts(
+    ward_id: Optional[str] = Query(default=None, alias="wardId"),
+    date_from: Optional[str] = Query(default=None, alias="dateFrom"),
+    date_to: Optional[str] = Query(default=None, alias="dateTo"),
+    active_only: bool = Query(default=False, alias="activeOnly"),
+    user: User = Depends(
+        require_roles("campaign_manager", "ward_coordinator", "volunteer", "candidate")
+    ),
+    db: Session = Depends(get_db),
+) -> dict:
+    tenant_id = require_tenant_id(user)
+    scope_ward = enforce_ward_read_scope(user, ward_id)
+    vol_map = {
+        v.id: v
+        for v in db.query(Volunteer).filter(Volunteer.tenant_id == tenant_id).all()
+    }
+
+    query = db.query(VolunteerShift).filter(VolunteerShift.tenant_id == tenant_id)
+    if scope_ward:
+        query = query.filter(VolunteerShift.ward_code == scope_ward)
+    if active_only:
+        query = query.filter(VolunteerShift.ended_at.is_(None))
+    if date_from:
+        try:
+            dt_from = datetime.fromisoformat(f"{date_from[:10]}T00:00:00")
+            query = query.filter(VolunteerShift.started_at >= dt_from)
+        except ValueError:
+            pass
+    if date_to:
+        try:
+            dt_to = datetime.fromisoformat(f"{date_to[:10]}T23:59:59")
+            query = query.filter(VolunteerShift.started_at <= dt_to)
+        except ValueError:
+            pass
+
+    rows = query.order_by(VolunteerShift.started_at.desc()).all()
+    shifts_out = [
+        serialize_shift(
+            sh,
+            vol_map[sh.volunteer_id].short_id if sh.volunteer_id in vol_map else sh.volunteer_id,
+            vol_map[sh.volunteer_id].name if sh.volunteer_id in vol_map else "",
+        )
+        for sh in rows
+    ]
+
+    matched_vol = _resolve_volunteer_for_user(db, tenant_id, user)
+    active_shift = None
+    for sh in rows:
+        if sh.ended_at is None and (
+            sh.user_id == user.id or (matched_vol and sh.volunteer_id == matched_vol.id)
+        ):
+            active_shift = serialize_shift(
+                sh,
+                vol_map[sh.volunteer_id].short_id if sh.volunteer_id in vol_map else sh.volunteer_id,
+                vol_map[sh.volunteer_id].name if sh.volunteer_id in vol_map else "",
+            )
+            break
+
+    return {"shifts": shifts_out, "activeShift": active_shift}
+
+
+@router.post("/volunteers/shifts/check-in")
+def check_in_shift(
+    payload: ShiftCheckInRequest,
+    user: User = Depends(require_roles("campaign_manager", "ward_coordinator", "volunteer")),
+    db: Session = Depends(get_db),
+    clock: datetime = Depends(get_campaign_clock),
+) -> dict:
+    tenant_id = require_tenant_id(user)
+    enforce_ward_write_scope(user, payload.ward_id)
+
+    vol = _resolve_volunteer_for_user(db, tenant_id, user)
+    if not vol:
+        # Ensure staff/coordinators without a pre-seeded volunteer row can also log shifts
+        count = db.query(Volunteer).filter(Volunteer.tenant_id == tenant_id).count()
+        short_id = f"VOL-{count + 1:02d}"
+        vol = Volunteer(
+            id=f"{tenant_id}:{short_id}",
+            short_id=short_id,
+            tenant_id=tenant_id,
+            name=user.name_en.split("(", 1)[0].strip() or user.name_en,
+            phone="—",
+            ward_code=payload.ward_id,
+            turf_name="Ward Desk",
+            status="active",
+            user_id=user.id,
+            device_pending_wipe=False,
+            last_sync_at=clock,
+        )
+        db.add(vol)
+        db.flush()
+
+    existing_open = (
+        db.query(VolunteerShift)
+        .filter(
+            VolunteerShift.tenant_id == tenant_id,
+            VolunteerShift.volunteer_id == vol.id,
+            VolunteerShift.ended_at.is_(None),
+        )
+        .first()
+    )
+    if existing_open:
+        raise api_error(
+            409,
+            "An active field shift is already open for this volunteer.",
+            "SHIFT_ALREADY_ACTIVE",
+        )
+
+    shift_count = db.query(VolunteerShift).filter(VolunteerShift.tenant_id == tenant_id).count()
+    short_id = f"SHF-{shift_count + 1:03d}"
+    suffix = str(int(time.time() * 1000))[-4:]
+    started_naive = clock.replace(tzinfo=None)
+
+    shift = VolunteerShift(
+        id=f"{tenant_id}:{short_id}-{suffix}",
+        short_id=short_id,
+        tenant_id=tenant_id,
+        volunteer_id=vol.id,
+        user_id=user.id,
+        ward_code=payload.ward_id,
+        tole_id=payload.tole_id,
+        started_at=started_naive,
+        ended_at=None,
+        duration_minutes=0,
+        is_training=payload.is_training,
+    )
+    db.add(shift)
+    vol.last_sync_at = clock
+    append_audit_log(
+        db,
+        tenant_id=tenant_id,
+        user_label=user.name_en,
+        action="VOLUNTEER_SHIFT_START",
+        record=f"{vol.short_id} · {payload.ward_id}" + (f" · {payload.tole_id}" if payload.tole_id else ""),
+        clock=clock,
+    )
+    db.commit()
+    db.refresh(shift)
+    return {"shift": serialize_shift(shift, vol.short_id, vol.name)}
+
+
+@router.post("/volunteers/shifts/check-out")
+def check_out_shift(
+    payload: Optional[ShiftCheckOutRequest] = None,
+    user: User = Depends(require_roles("campaign_manager", "ward_coordinator", "volunteer")),
+    db: Session = Depends(get_db),
+    clock: datetime = Depends(get_campaign_clock),
+) -> dict:
+    tenant_id = require_tenant_id(user)
+    shift_id = payload.shift_id if payload else None
+
+    query = db.query(VolunteerShift).filter(
+        VolunteerShift.tenant_id == tenant_id,
+        VolunteerShift.ended_at.is_(None),
+    )
+    if shift_id and user.role_id in ("campaign_manager", "ward_coordinator"):
+        shift = query.filter(VolunteerShift.short_id == shift_id).first()
+        if shift and user.role_id == "ward_coordinator":
+            enforce_ward_write_scope(user, shift.ward_code)
+    else:
+        vol = _resolve_volunteer_for_user(db, tenant_id, user)
+        if vol:
+            shift = query.filter(
+                (VolunteerShift.user_id == user.id) | (VolunteerShift.volunteer_id == vol.id)
+            ).first()
+        else:
+            shift = query.filter(VolunteerShift.user_id == user.id).first()
+
+    if not shift:
+        raise api_error(404, "No active open shift found to check out.", "NO_ACTIVE_SHIFT")
+
+    ended_naive = clock.replace(tzinfo=None)
+    duration_mins = max(1, int((ended_naive - shift.started_at).total_seconds() // 60))
+    shift.ended_at = ended_naive
+    shift.duration_minutes = duration_mins
+
+    vol = db.get(Volunteer, shift.volunteer_id)
+    if vol:
+        vol.last_sync_at = clock
+
+    append_audit_log(
+        db,
+        tenant_id=tenant_id,
+        user_label=user.name_en,
+        action="VOLUNTEER_SHIFT_END",
+        record=f"{shift.short_id} · {duration_mins} min ({shift.ward_code})",
+        clock=clock,
+    )
+    db.commit()
+    db.refresh(shift)
+    return {
+        "shift": serialize_shift(
+            shift,
+            vol.short_id if vol else shift.volunteer_id,
+            vol.name if vol else "",
+        )
     }

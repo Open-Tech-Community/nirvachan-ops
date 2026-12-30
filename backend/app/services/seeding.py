@@ -25,6 +25,7 @@ from app.models import (
     User,
     Visit,
     Volunteer,
+    VolunteerShift,
     Ward,
 )
 from app.models.campaign import Voter
@@ -708,6 +709,28 @@ def seed_demo_data(db: Session) -> None:
         ("VIS-106", "W2", "T201", "DD-019 (Bazaar Rd)", "met", "VOL-04", "Bikash Tandukar", "2027-04-17T16:10:00", False),
         ("VIS-107", "W5", "T501", "PG-302 (Buspark)", "not_home", "VOL-05", "Anil Dangol", "2027-04-17T17:25:00", False),
         ("VIS-108", "W3", "T301", "TEST-01 (Dry Run House)", "met", "VOL-01", "Asha Maharjan", "2027-04-10T20:15:00", True),
+        ("VIS-109", "W1", "T101", "LY-012 (Durbar Chowk)", "met", "VOL-04", "Bikash Tandukar", "2027-04-19T08:45:00", False),
+        ("VIS-110", "W2", "T202", "BG-108 (Bagh Bhairab)", "met", "VOL-04", "Bikash Tandukar", "2027-04-19T10:05:00", False),
+        ("VIS-111", "W5", "T502", "PG-410 (Tole Gate)", "met", "VOL-05", "Anil Dangol", "2027-04-18T09:10:00", False),
+        ("VIS-112", "W3", "T301", "NG-110 (Upper Tap)", "met", "VOL-01", "Asha Maharjan", "2027-04-17T10:20:00", False),
+        ("VIS-113", "W4", "T401", "CH-022 (Hill Slope)", "met", "VOL-05", "Anil Dangol", "2027-04-16T11:15:00", False),
+        ("VIS-114", "W3", "T301", "NG-098 (School Lane)", "met", "VOL-01", "Asha Maharjan", "2027-04-16T14:40:00", False),
+        ("VIS-115", "W3", "T302", "KC-198 (East Chowk)", "not_home", "VOL-02", "Rohan Shrestha", "2027-04-16T16:05:00", False),
+        ("VIS-116", "W2", "T201", "DD-014 (Mandir Path)", "met", "VOL-04", "Bikash Tandukar", "2027-04-15T09:30:00", False),
+        ("VIS-117", "W3", "T301", "NG-084 (Courtyard #4)", "met", "VOL-01", "Asha Maharjan", "2027-04-15T10:50:00", False),
+        ("VIS-118", "W5", "T501", "PG-290 (South Alley)", "met", "VOL-05", "Anil Dangol", "2027-04-15T16:20:00", False),
+        ("VIS-119", "W1", "T102", "LY-041 (Heritage Trail)", "met", "VOL-04", "Bikash Tandukar", "2027-04-14T10:10:00", False),
+        ("VIS-120", "W3", "T303", "DH-031 (Ward Gate)", "not_home", "VOL-03", "Saraswati KC", "2027-04-14T15:05:00", False),
+        ("VIS-121", "W3", "T301", "NG-071 (Pipal Chowk)", "met", "VOL-01", "Asha Maharjan", "2027-04-13T09:40:00", False),
+        ("VIS-122", "W3", "T302", "KC-176 (Campus Side)", "met", "VOL-02", "Rohan Shrestha", "2027-04-13T11:30:00", False),
+        ("VIS-123", "W4", "T402", "CH-015 (Bridge Corner)", "do_not_visit", "VOL-05", "Anil Dangol", "2027-04-13T16:45:00", False),
+        ("VIS-124", "W2", "T201", "DD-009 (Lower Galli)", "met", "VOL-04", "Bikash Tandukar", "2027-04-12T10:00:00", False),
+        ("VIS-125", "W3", "T301", "NG-060 (Stone Spout)", "met", "VOL-01", "Asha Maharjan", "2027-04-12T14:30:00", False),
+        ("VIS-126", "W5", "T501", "PG-255 (Main Road)", "not_home", "VOL-05", "Anil Dangol", "2027-04-12T17:10:00", False),
+        ("VIS-127", "W1", "T101", "LY-003 (Chilancho)", "met", "VOL-04", "Bikash Tandukar", "2027-04-11T08:50:00", False),
+        ("VIS-128", "W3", "T301", "NG-048 (South Gate)", "met", "VOL-01", "Asha Maharjan", "2027-04-11T10:15:00", False),
+        ("VIS-129", "W3", "T302", "KC-155 (Field Track)", "met", "VOL-02", "Rohan Shrestha", "2027-04-11T15:25:00", False),
+        ("VIS-130", "W3", "T303", "DH-018 (Dhalpa Chowk)", "met", "VOL-03", "Saraswati KC", "2027-04-11T16:40:00", False),
     ]
     for vsid, wcode, tid, hlbl, st, vid, vname, ts, train in visits_raw:
         db.add(
@@ -862,13 +885,13 @@ def seed_demo_data(db: Session) -> None:
             )
         )
 
-    for vsid, name, phone, wc, turf, st, pwipe, lsync in [
-        ("VOL-01", "Asha Maharjan", "9841-220-101", "W3", "Turf A", "active", False, "2027-04-19T10:12:00+05:45"),
-        ("VOL-02", "Rohan Shrestha", "9841-220-102", "W3", "Turf B", "active", False, "2027-04-19T09:45:00+05:45"),
-        ("VOL-03", "Saraswati KC", "9851-330-103", "W3", "Turf C", "active", False, "2027-04-18T18:10:00+05:45"),
-        ("VOL-04", "Bikash Tandukar", "9803-440-104", "W2", "Team B1", "active", False, "2027-04-19T08:30:00+05:45"),
-        ("VOL-05", "Anil Dangol", "9849-550-105", "W5", "Team E1", "active", False, "2027-04-18T17:50:00+05:45"),
-        ("VOL-06", "Deepak Lama", "9818-660-106", "W1", "Team A2", "deactivated", True, "2027-04-16T14:20:00+05:45"),
+    for vsid, name, phone, wc, turf, st, uid, pwipe, lsync in [
+        ("VOL-01", "Asha Maharjan", "9841-220-101", "W3", "Turf A", "active", "ACC-VOL", False, "2027-04-19T10:12:00+05:45"),
+        ("VOL-02", "Rohan Shrestha", "9841-220-102", "W3", "Turf B", "active", None, False, "2027-04-19T09:45:00+05:45"),
+        ("VOL-03", "Saraswati KC", "9851-330-103", "W3", "Turf C", "active", None, False, "2027-04-18T18:10:00+05:45"),
+        ("VOL-04", "Bikash Tandukar", "9803-440-104", "W2", "Team B1", "active", None, False, "2027-04-19T08:30:00+05:45"),
+        ("VOL-05", "Anil Dangol", "9849-550-105", "W5", "Team E1", "active", None, False, "2027-04-18T17:50:00+05:45"),
+        ("VOL-06", "Deepak Lama", "9818-660-106", "W1", "Team A2", "deactivated", None, True, "2027-04-16T14:20:00+05:45"),
     ]:
         db.add(
             Volunteer(
@@ -880,8 +903,37 @@ def seed_demo_data(db: Session) -> None:
                 ward_code=wc,
                 turf_name=turf,
                 status=st,
+                user_id=uid,
                 device_pending_wipe=pwipe,
                 last_sync_at=datetime.fromisoformat(lsync),
+            )
+        )
+
+    shifts_raw = [
+        ("SHF-001", "VOL-01", "ACC-VOL", "W3", "T301", "2027-04-11T08:30:00", "2027-04-11T12:00:00", 210),
+        ("SHF-002", "VOL-02", None, "W3", "T302", "2027-04-12T14:00:00", "2027-04-12T17:30:00", 210),
+        ("SHF-003", "VOL-04", None, "W2", "T201", "2027-04-13T09:00:00", "2027-04-13T12:30:00", 210),
+        ("SHF-004", "VOL-01", "ACC-VOL", "W3", "T301", "2027-04-15T09:00:00", "2027-04-15T12:15:00", 195),
+        ("SHF-005", "VOL-05", None, "W5", "T501", "2027-04-16T10:00:00", "2027-04-16T14:00:00", 240),
+        ("SHF-006", "VOL-03", None, "W3", "T303", "2027-04-17T14:30:00", "2027-04-17T18:00:00", 210),
+        ("SHF-007", "VOL-01", "ACC-VOL", "W3", "T301", "2027-04-18T08:45:00", "2027-04-18T11:45:00", 180),
+        ("SHF-008", "VOL-02", None, "W3", "T302", "2027-04-19T08:30:00", None, 0),
+        ("SHF-009", "VOL-04", None, "W2", "T202", "2027-04-19T08:15:00", None, 0),
+    ]
+    for sh_sid, vsid, uid, wc, tid, sat, eat, dur in shifts_raw:
+        db.add(
+            VolunteerShift(
+                id=f"{main_tid}:{sh_sid}",
+                short_id=sh_sid,
+                tenant_id=main_tid,
+                volunteer_id=f"{main_tid}:{vsid}",
+                user_id=uid,
+                ward_code=wc,
+                tole_id=tid,
+                started_at=datetime.fromisoformat(sat),
+                ended_at=datetime.fromisoformat(eat) if eat else None,
+                duration_minutes=dur,
+                is_training=False,
             )
         )
 

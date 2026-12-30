@@ -332,6 +332,7 @@ class VolunteerOut(CamelSchema):
     ward_id: str
     turf_name: str
     status: str
+    user_id: Optional[str] = None
     device_pending_wipe: bool
     last_sync: str
 
@@ -341,6 +342,137 @@ class VolunteerCreate(CamelSchema):
     phone: str = Field(..., min_length=1)
     ward_id: str
     turf_name: str = Field(..., min_length=1)
+    user_id: Optional[str] = None
+
+
+class ShiftCheckInRequest(CamelSchema):
+    ward_id: str
+    tole_id: Optional[str] = None
+    is_training: bool = False
+
+
+class ShiftCheckOutRequest(CamelSchema):
+    shift_id: Optional[str] = None
+
+
+class VolunteerShiftOut(CamelSchema):
+    id: str
+    volunteer_id: str
+    volunteer_name: str
+    user_id: Optional[str] = None
+    ward_id: str
+    tole_id: Optional[str] = None
+    started_at: str
+    ended_at: Optional[str] = None
+    duration_minutes: int
+    is_training: bool
+
+
+class GoalProgressOut(CamelSchema):
+    total_households_est: int
+    total_met: int
+    total_not_home: int
+    total_do_not_visit: int
+    remaining_households: int
+    coverage_pct: float
+    days_to_polling: int
+    days_to_silence: int
+    window_state: str
+    silence_starts_date_ad: str
+    required_daily_pace: float
+    recent_daily_avg: float
+    pace_status: Literal["on_track", "behind", "silence", "pre_window", "completed"]
+
+
+class DashboardKpisOut(CamelSchema):
+    visits_count: int
+    visits_delta_pct: Optional[float] = None
+    met_count: int
+    met_delta_pct: Optional[float] = None
+    contact_rate_pct: float
+    active_volunteers_count: int
+    online_now_count: int
+    volunteer_hours: float
+    volunteer_hours_delta_pct: Optional[float] = None
+
+
+class DailySeriesPointOut(CamelSchema):
+    date: str
+    label: str
+    visits: int
+    met: int
+    not_home: int
+    do_not_visit: int
+
+
+class DispositionItemOut(CamelSchema):
+    count: int
+    pct: float
+
+
+class DispositionSplitOut(CamelSchema):
+    met: DispositionItemOut
+    not_home: DispositionItemOut
+    do_not_visit: DispositionItemOut
+    rejected: DispositionItemOut
+    total_interactions: int
+
+
+class TopVolunteerOut(CamelSchema):
+    id: str
+    name: str
+    ward_id: str
+    turf_name: str
+    visits_count: int
+    met_count: int
+    rejected_count: int
+    clean_compliance: bool
+    last_sync_at: str
+
+
+class DashboardAlertOut(CamelSchema):
+    id: str
+    severity: Literal["critical", "warning", "info"]
+    category: str
+    title_en: str
+    title_ne: str
+    detail_en: str
+    detail_ne: str
+    target_tab: str
+    count: int
+
+
+class ChecklistItemOut(CamelSchema):
+    id: str
+    label_en: str
+    label_ne: str
+    status: Literal["pass", "warn", "fail"]
+    value_text: str
+    target_tab: str
+
+
+class ReadinessOut(CamelSchema):
+    stale_volunteers_count: int
+    pending_wipes_count: int
+    overdue_follow_ups_count: int
+    stations_total: int
+    stations_with_agent: int
+    stations_checked_in: int
+    stations_muchulka_signed: int
+    open_polling_incidents: int
+    events_near_silence_count: int
+    checklist: List[ChecklistItemOut]
+
+
+class DashboardSummaryOut(CamelSchema):
+    goal_progress: GoalProgressOut
+    kpis: DashboardKpisOut
+    daily_series: List[DailySeriesPointOut]
+    disposition_split: DispositionSplitOut
+    top_volunteers: List[TopVolunteerOut]
+    recent_visits: List[VisitOut]
+    alerts: List[DashboardAlertOut]
+    readiness: ReadinessOut
 
 
 class NoticeOut(CamelSchema):

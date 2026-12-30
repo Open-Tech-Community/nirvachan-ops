@@ -9,10 +9,12 @@ Derived from Nepal's **Individual Privacy Act, 2075** and **Election Code of Con
 
 ## 2. Campaign Window & Door-to-Door Limits
 - `visits.status` enum: `met | not_home | do_not_visit`.
+- **No Continuous Volunteer GPS Tracking:** Field shift hours and online presence rely strictly on explicit volunteer check-in/check-out (`volunteer_shifts` via `POST /api/v1/volunteers/shifts/check-in` and `check-out`) and sync timestamps (`volunteers.last_sync_at`) — never background GPS tracking.
 - `is_timestamp_allowed_in_window(ts, election_date_ad)` enforces:
   - Within `17` days before `election_date_ad` (`days_before <= 17`).
   - Outside the `48-hour` silence period (`days_before > 2`).
   - Hours strictly `07:00`–`19:00` (`Asia/Kathmandu`).
+- **48-Hour Silence Period Pace & Readiness:** `dashboard_metrics.py` / `dashboardMetrics.js` compute `daysToSilence` (`max(0, daysToPolling - 2)`), required daily canvassing pace vs 7-day active average (`on_track | behind | silence | pre_window | completed`), pre-silence booth agent / *Muchulka* / sync health checklist items, and strictly role-filtered compliance alerts (`alerts` in `GET /api/v1/dashboard/summary` never leak finance alerts to ward/volunteer/sysadmin roles or cross-ward data to ward-scoped roles).
 - Real visits (`isTraining=false`) failing the check are stored in `rejected_visits` and never increment `toles` counters.
 - Practice visits (`isTraining=true`) bypass the window check and never increment `toles` counters.
 - Offline sync (`POST /api/v1/sync`) is idempotent via `clientOfflineId` and applies the same window validation per queued visit.
@@ -24,7 +26,7 @@ Derived from Nepal's **Individual Privacy Act, 2075** and **Election Code of Con
 - `follow_ups` requires `consentGiven=true` and non-empty `consentTextNe` (`422` otherwise; DB `CheckConstraint`).
 - Deleting a follow-up (`DELETE /api/v1/follow-ups/{id}`) or deactivating a volunteer (`POST /api/v1/volunteers/{id}/toggle-status`) queues a `device_wipes` row for next sync.
 - 30-day post-results erasure (`POST /api/v1/admin/post-results-erasure` & `cli.py run-maintenance`):
-  - **Deletes:** `voters`, `visits`, `rejected_visits`, `follow_ups`.
+  - **Deletes:** `voters`, `visits`, `rejected_visits`, `follow_ups`, `volunteer_shifts`.
   - **Resets:** `toles.met`, `not_home`, `do_not_visit` to `0`.
   - **Retains:** `transactions`, `paid_ads`, anonymized `issues`, `audit_logs`.
   - **Queues:** bulk `post_results_30d_erasure` device wipe.

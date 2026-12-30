@@ -331,6 +331,28 @@ export const INITIAL_VISITS = [
   { id: 'VIS-106', wardId: 'W2', toleId: 'T201', houseLabel: 'DD-019 (Bazaar Rd)', status: 'met', volunteerId: 'VOL-04', volunteerName: 'Bikash Tandukar', timestamp: '2027-04-17T16:10:00', isTraining: false, synced: true },
   { id: 'VIS-107', wardId: 'W5', toleId: 'T501', houseLabel: 'PG-302 (Buspark)', status: 'not_home', volunteerId: 'VOL-05', volunteerName: 'Anil Dangol', timestamp: '2027-04-17T17:25:00', isTraining: false, synced: true },
   { id: 'VIS-108', wardId: 'W3', toleId: 'T301', houseLabel: 'TEST-01 (Dry Run House)', status: 'met', volunteerId: 'VOL-01', volunteerName: 'Asha Maharjan', timestamp: '2027-04-10T20:15:00', isTraining: true, synced: true },
+  { id: 'VIS-109', wardId: 'W1', toleId: 'T101', houseLabel: 'LY-012 (Durbar Chowk)', status: 'met', volunteerId: 'VOL-04', volunteerName: 'Bikash Tandukar', timestamp: '2027-04-19T08:45:00', isTraining: false, synced: true },
+  { id: 'VIS-110', wardId: 'W2', toleId: 'T202', houseLabel: 'BG-108 (Bagh Bhairab)', status: 'met', volunteerId: 'VOL-04', volunteerName: 'Bikash Tandukar', timestamp: '2027-04-19T10:05:00', isTraining: false, synced: true },
+  { id: 'VIS-111', wardId: 'W5', toleId: 'T502', houseLabel: 'PG-410 (Tole Gate)', status: 'met', volunteerId: 'VOL-05', volunteerName: 'Anil Dangol', timestamp: '2027-04-18T09:10:00', isTraining: false, synced: true },
+  { id: 'VIS-112', wardId: 'W3', toleId: 'T301', houseLabel: 'NG-110 (Upper Tap)', status: 'met', volunteerId: 'VOL-01', volunteerName: 'Asha Maharjan', timestamp: '2027-04-17T10:20:00', isTraining: false, synced: true },
+  { id: 'VIS-113', wardId: 'W4', toleId: 'T401', houseLabel: 'CH-022 (Hill Slope)', status: 'met', volunteerId: 'VOL-05', volunteerName: 'Anil Dangol', timestamp: '2027-04-16T11:15:00', isTraining: false, synced: true },
+  { id: 'VIS-114', wardId: 'W3', toleId: 'T301', houseLabel: 'NG-098 (School Lane)', status: 'met', volunteerId: 'VOL-01', volunteerName: 'Asha Maharjan', timestamp: '2027-04-16T14:40:00', isTraining: false, synced: true },
+  { id: 'VIS-115', wardId: 'W3', toleId: 'T302', houseLabel: 'KC-198 (East Chowk)', status: 'not_home', volunteerId: 'VOL-02', volunteerName: 'Rohan Shrestha', timestamp: '2027-04-16T16:05:00', isTraining: false, synced: true },
+  { id: 'VIS-116', wardId: 'W2', toleId: 'T201', houseLabel: 'DD-014 (Mandir Path)', status: 'met', volunteerId: 'VOL-04', volunteerName: 'Bikash Tandukar', timestamp: '2027-04-15T09:30:00', isTraining: false, synced: true },
+  { id: 'VIS-117', wardId: 'W3', toleId: 'T301', houseLabel: 'NG-084 (Courtyard #4)', status: 'met', volunteerId: 'VOL-01', volunteerName: 'Asha Maharjan', timestamp: '2027-04-15T10:50:00', isTraining: false, synced: true },
+  { id: 'VIS-118', wardId: 'W5', toleId: 'T501', houseLabel: 'PG-290 (South Alley)', status: 'met', volunteerId: 'VOL-05', volunteerName: 'Anil Dangol', timestamp: '2027-04-15T16:20:00', isTraining: false, synced: true },
+  { id: 'VIS-119', wardId: 'W1', toleId: 'T102', houseLabel: 'LY-041 (Heritage Trail)', status: 'met', volunteerId: 'VOL-04', volunteerName: 'Bikash Tandukar', timestamp: '2027-04-14T10:10:00', isTraining: false, synced: true },
+  { id: 'VIS-120', wardId: 'W3', toleId: 'T303', houseLabel: 'DH-031 (Ward Gate)', status: 'not_home', volunteerId: 'VOL-03', volunteerName: 'Saraswati KC', timestamp: '2027-04-14T15:05:00', isTraining: false, synced: true },
+  { id: 'VIS-121', wardId: 'W3', toleId: 'T301', houseLabel: 'NG-071 (Pipal Chowk)', status: 'met', volunteerId: 'VOL-01', volunteerName: 'Asha Maharjan', timestamp: '2027-04-13T09:40:00', isTraining: false, synced: true },
+  { id: 'VIS-122', wardId: 'W3', toleId: 'T302', houseLabel: 'KC-176 (Campus Side)', status: 'met', volunteerId: 'VOL-02', volunteerName: 'Rohan Shrestha', timestamp: '2027-04-13T11:30:00', isTraining: false, synced: true },
+  { id: 'VIS-123', wardId: 'W4', toleId: 'T402', houseLabel: 'CH-015 (Bridge Corner)', status: 'do_not_visit', volunteerId: 'VOL-05', volunteerName: 'Anil Dangol', timestamp: '2027-04-13T16:45:00', isTraining: false, synced: true },
+  { id: 'VIS-124', wardId: 'W2', toleId: 'T201', houseLabel: 'DD-009 (Lower Galli)', status: 'met', volunteerId: 'VOL-04', volunteerName: 'Bikash Tandukar', timestamp: '2027-04-12T10:00:00', isTraining: false, synced: true },
+  { id: 'VIS-125', wardId: 'W3', toleId: 'T301', houseLabel: 'NG-060 (Stone Spout)', status: 'met', volunteerId: 'VOL-01', volunteerName: 'Asha Maharjan', timestamp: '2027-04-12T14:30:00', isTraining: false, synced: true },
+  { id: 'VIS-126', wardId: 'W5', toleId: 'T501', houseLabel: 'PG-255 (Main Road)', status: 'not_home', volunteerId: 'VOL-05', volunteerName: 'Anil Dangol', timestamp: '2027-04-12T17:10:00', isTraining: false, synced: true },
+  { id: 'VIS-127', wardId: 'W1', toleId: 'T101', houseLabel: 'LY-003 (Chilancho)', status: 'met', volunteerId: 'VOL-04', volunteerName: 'Bikash Tandukar', timestamp: '2027-04-11T08:50:00', isTraining: false, synced: true },
+  { id: 'VIS-128', wardId: 'W3', toleId: 'T301', houseLabel: 'NG-048 (South Gate)', status: 'met', volunteerId: 'VOL-01', volunteerName: 'Asha Maharjan', timestamp: '2027-04-11T10:15:00', isTraining: false, synced: true },
+  { id: 'VIS-129', wardId: 'W3', toleId: 'T302', houseLabel: 'KC-155 (Field Track)', status: 'met', volunteerId: 'VOL-02', volunteerName: 'Rohan Shrestha', timestamp: '2027-04-11T15:25:00', isTraining: false, synced: true },
+  { id: 'VIS-130', wardId: 'W3', toleId: 'T303', houseLabel: 'DH-018 (Dhalpa Chowk)', status: 'met', volunteerId: 'VOL-03', volunteerName: 'Saraswati KC', timestamp: '2027-04-11T16:40:00', isTraining: false, synced: true },
 ];
 
 export const INITIAL_ISSUES = [
@@ -516,12 +538,24 @@ export const INITIAL_EVENTS = [
 ];
 
 export const INITIAL_VOLUNTEERS = [
-  { id: 'VOL-01', name: 'Asha Maharjan', phone: '9841-220-101', wardId: 'W3', turfName: 'Turf A', status: 'active', devicePendingWipe: false, lastSync: '2027-04-19 10:12' },
-  { id: 'VOL-02', name: 'Rohan Shrestha', phone: '9841-220-102', wardId: 'W3', turfName: 'Turf B', status: 'active', devicePendingWipe: false, lastSync: '2027-04-19 09:45' },
-  { id: 'VOL-03', name: 'Saraswati KC', phone: '9851-330-103', wardId: 'W3', turfName: 'Turf C', status: 'active', devicePendingWipe: false, lastSync: '2027-04-18 18:10' },
-  { id: 'VOL-04', name: 'Bikash Tandukar', phone: '9803-440-104', wardId: 'W2', turfName: 'Team B1', status: 'active', devicePendingWipe: false, lastSync: '2027-04-19 08:30' },
-  { id: 'VOL-05', name: 'Anil Dangol', phone: '9849-550-105', wardId: 'W5', turfName: 'Team E1', status: 'active', devicePendingWipe: false, lastSync: '2027-04-18 17:50' },
-  { id: 'VOL-06', name: 'Deepak Lama', phone: '9818-660-106', wardId: 'W1', turfName: 'Team A2', status: 'deactivated', devicePendingWipe: true, lastSync: '2027-04-16 14:20' },
+  { id: 'VOL-01', name: 'Asha Maharjan', phone: '9841-220-101', wardId: 'W3', turfName: 'Turf A', status: 'active', userId: 'ACC-VOL', devicePendingWipe: false, lastSync: '2027-04-19 10:12' },
+  { id: 'VOL-02', name: 'Rohan Shrestha', phone: '9841-220-102', wardId: 'W3', turfName: 'Turf B', status: 'active', userId: null, devicePendingWipe: false, lastSync: '2027-04-19 09:45' },
+  { id: 'VOL-03', name: 'Saraswati KC', phone: '9851-330-103', wardId: 'W3', turfName: 'Turf C', status: 'active', userId: null, devicePendingWipe: false, lastSync: '2027-04-18 18:10' },
+  { id: 'VOL-04', name: 'Bikash Tandukar', phone: '9803-440-104', wardId: 'W2', turfName: 'Team B1', status: 'active', userId: null, devicePendingWipe: false, lastSync: '2027-04-19 08:30' },
+  { id: 'VOL-05', name: 'Anil Dangol', phone: '9849-550-105', wardId: 'W5', turfName: 'Team E1', status: 'active', userId: null, devicePendingWipe: false, lastSync: '2027-04-18 17:50' },
+  { id: 'VOL-06', name: 'Deepak Lama', phone: '9818-660-106', wardId: 'W1', turfName: 'Team A2', status: 'deactivated', userId: null, devicePendingWipe: true, lastSync: '2027-04-16 14:20' },
+];
+
+export const INITIAL_SHIFTS = [
+  { id: 'SHF-001', volunteerId: 'VOL-01', volunteerName: 'Asha Maharjan', userId: 'ACC-VOL', wardId: 'W3', toleId: 'T301', startedAt: '2027-04-11T08:30:00', endedAt: '2027-04-11T12:00:00', durationMinutes: 210, isTraining: false },
+  { id: 'SHF-002', volunteerId: 'VOL-02', volunteerName: 'Rohan Shrestha', userId: null, wardId: 'W3', toleId: 'T302', startedAt: '2027-04-12T14:00:00', endedAt: '2027-04-12T17:30:00', durationMinutes: 210, isTraining: false },
+  { id: 'SHF-003', volunteerId: 'VOL-04', volunteerName: 'Bikash Tandukar', userId: null, wardId: 'W2', toleId: 'T201', startedAt: '2027-04-13T09:00:00', endedAt: '2027-04-13T12:30:00', durationMinutes: 210, isTraining: false },
+  { id: 'SHF-004', volunteerId: 'VOL-01', volunteerName: 'Asha Maharjan', userId: 'ACC-VOL', wardId: 'W3', toleId: 'T301', startedAt: '2027-04-15T09:00:00', endedAt: '2027-04-15T12:15:00', durationMinutes: 195, isTraining: false },
+  { id: 'SHF-005', volunteerId: 'VOL-05', volunteerName: 'Anil Dangol', userId: null, wardId: 'W5', toleId: 'T501', startedAt: '2027-04-16T10:00:00', endedAt: '2027-04-16T14:00:00', durationMinutes: 240, isTraining: false },
+  { id: 'SHF-006', volunteerId: 'VOL-03', volunteerName: 'Saraswati KC', userId: null, wardId: 'W3', toleId: 'T303', startedAt: '2027-04-17T14:30:00', endedAt: '2027-04-17T18:00:00', durationMinutes: 210, isTraining: false },
+  { id: 'SHF-007', volunteerId: 'VOL-01', volunteerName: 'Asha Maharjan', userId: 'ACC-VOL', wardId: 'W3', toleId: 'T301', startedAt: '2027-04-18T08:45:00', endedAt: '2027-04-18T11:45:00', durationMinutes: 180, isTraining: false },
+  { id: 'SHF-008', volunteerId: 'VOL-02', volunteerName: 'Rohan Shrestha', userId: null, wardId: 'W3', toleId: 'T302', startedAt: '2027-04-19T08:30:00', endedAt: null, durationMinutes: 0, isTraining: false },
+  { id: 'SHF-009', volunteerId: 'VOL-04', volunteerName: 'Bikash Tandukar', userId: null, wardId: 'W2', toleId: 'T202', startedAt: '2027-04-19T08:15:00', endedAt: null, durationMinutes: 0, isTraining: false },
 ];
 
 export const INITIAL_NOTICES = [

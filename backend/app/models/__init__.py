@@ -18,6 +18,7 @@ from app.models.operations import (
     PollingIncident,
     Transaction,
     Volunteer,
+    VolunteerShift,
 )
 from app.models.tenant import (
     PlatformInvoice,
@@ -46,6 +47,7 @@ __all__ = [
     "PaidAd",
     "Event",
     "Volunteer",
+    "VolunteerShift",
     "Notice",
     "PollingIncident",
     "DeviceWipe",

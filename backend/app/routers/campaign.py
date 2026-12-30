@@ -30,6 +30,7 @@ from app.models import (
     User,
     Visit,
     Volunteer,
+    VolunteerShift,
     Ward,
 )
 from app.models.campaign import Voter
@@ -45,6 +46,7 @@ from app.services.serializers import (
     serialize_issue,
     serialize_notice,
     serialize_rejected_visit,
+    serialize_shift,
     serialize_station,
     serialize_tole,
     serialize_transaction,
@@ -79,6 +81,7 @@ def campaign_bootstrap(
     rejected_q = db.query(RejectedVisit).filter(RejectedVisit.tenant_id == tenant_id)
     events_q = db.query(Event).filter(Event.tenant_id == tenant_id)
     volunteers_q = db.query(Volunteer).filter(Volunteer.tenant_id == tenant_id)
+    shifts_q = db.query(VolunteerShift).filter(VolunteerShift.tenant_id == tenant_id)
     incidents_q = db.query(PollingIncident).filter(PollingIncident.tenant_id == tenant_id)
 
     if ward_scope:
@@ -90,6 +93,7 @@ def campaign_bootstrap(
         rejected_q = rejected_q.filter(RejectedVisit.ward_code == ward_scope)
         events_q = events_q.filter(Event.ward_code == ward_scope)
         volunteers_q = volunteers_q.filter(Volunteer.ward_code == ward_scope)
+        shifts_q = shifts_q.filter(VolunteerShift.ward_code == ward_scope)
         incidents_q = incidents_q.filter(PollingIncident.ward_code == ward_scope)
 
     all_toles_map = {
@@ -149,6 +153,12 @@ def campaign_bootstrap(
             .all()
         ]
 
+    all_volunteers = volunteers_q.order_by(Volunteer.short_id).all()
+    vol_map = {
+        v.id: v
+        for v in db.query(Volunteer).filter(Volunteer.tenant_id == tenant_id).all()
+    }
+
     return {
         "config": serialize_config(tenant),
         "wards": [serialize_ward(w) for w in wards_q.all()],
@@ -176,7 +186,15 @@ def campaign_bootstrap(
         "transactions": tx_out,
         "ads": ads_out,
         "events": [serialize_event(ev) for ev in events_q.order_by(Event.date).all()],
-        "volunteers": [serialize_volunteer(v) for v in volunteers_q.order_by(Volunteer.short_id).all()],
+        "volunteers": [serialize_volunteer(v) for v in all_volunteers],
+        "shifts": [
+            serialize_shift(
+                sh,
+                vol_map[sh.volunteer_id].short_id if sh.volunteer_id in vol_map else sh.volunteer_id,
+                vol_map[sh.volunteer_id].name if sh.volunteer_id in vol_map else "",
+            )
+            for sh in shifts_q.order_by(VolunteerShift.started_at.desc()).all()
+        ],
         "notices": notices_out,
         "incidents": [
             serialize_incident(inc, all_stations_map.get(inc.station_id, ""))

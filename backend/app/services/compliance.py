@@ -13,6 +13,7 @@ from app.models import (
     RejectedVisit,
     Tole,
     Visit,
+    VolunteerShift,
     Voter,
 )
 
@@ -70,9 +71,9 @@ def execute_post_results_erasure_for_tenant(
     actor_label: str,
     time_label: str,
 ) -> DeviceWipe:
-    """Execute 30-day post-results erasure of personal voter, visit, and follow-up records.
+    """Execute 30-day post-results erasure of personal voter, visit, shift, and follow-up records.
 
-    Deletes: voters, visits, rejected_visits, follow_ups.
+    Deletes: voters, visits, rejected_visits, follow_ups, volunteer_shifts.
     Resets: toles.met, toles.not_home, toles.do_not_visit to 0.
     Retains: transactions, paid_ads, anonymized issues, audit_logs.
     Queues a bulk device_wipes record for offline field devices.
@@ -81,6 +82,7 @@ def execute_post_results_erasure_for_tenant(
     db.execute(delete(Visit).where(Visit.tenant_id == tenant_id))
     db.execute(delete(RejectedVisit).where(RejectedVisit.tenant_id == tenant_id))
     db.execute(delete(FollowUp).where(FollowUp.tenant_id == tenant_id))
+    db.execute(delete(VolunteerShift).where(VolunteerShift.tenant_id == tenant_id))
     db.execute(
         update(Tole)
         .where(Tole.tenant_id == tenant_id)

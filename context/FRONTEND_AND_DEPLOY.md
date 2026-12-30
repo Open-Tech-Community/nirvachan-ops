@@ -5,9 +5,11 @@
   - Used for GitHub Pages (`deploy-pages.yml`) and standalone local UI testing.
   - Hydrates from `demoData.js` + `localStorage` (`nirvachan_ops_demo_v4`).
   - Exposes 1-click Demo Login buttons, simulated role switcher, and `CLOCK_SCENARIOS` simulator.
+  - Uses `frontend/src/utils/dashboardMetrics.js` (`buildDashboardSummary`) to compute identical `goalProgress`, `kpis`, `dailySeries`, `dispositionSplit`, `topVolunteers`, `recentVisits`, `alerts`, and `readiness` offline.
 - **Live API Mode (`VITE_DEMO_MODE=false`, default for real servers):**
   - Uses `apiClient` (`src/api/client.js`) with JWT stored in `nirvachan_ops_token`.
   - Initializes domain lists empty (`[]`), fetches `/public/bootstrap` when unauthenticated (for `/public` and `/login` campaign title), and `/auth/me` + `/campaign/bootstrap` when signed in.
+  - Fetches `/api/v1/dashboard/summary` when signed in (with `dashboardMetrics.js` as optimistic fallback) and refreshes on timeframe/filter/visit/sync/shift updates.
   - `activeClock` computes real Nepal Time (`Asia/Kathmandu`) dynamically; demo role/clock/reset controls are hidden.
   - `offlineQueue` remains persisted in `localStorage` (`nirvachan_ops_offline_queue`) and flushes to `POST /api/v1/sync`.
 
@@ -22,3 +24,4 @@
   - Tells the installer they can finish system setup first and re-run the script later for content-only updates.
 - **Re-run** (when `/opt/nirvachanops/backend/.env` exists):
   - Prompts `[1] Content only (Recommended)` (runs `python -m app.cli update-content` without touching packages/DB/Nginx/SSL) or `[2] Full system & database re-install`.
+  - When pulling code updates onto an existing live server, run `.venv/bin/alembic upgrade head` inside `/opt/nirvachanops/backend` (e.g. for `7a1f3c2d8e91_add_volunteer_user_id_and_shifts`) before restarting `nirvachanops-api.service`.

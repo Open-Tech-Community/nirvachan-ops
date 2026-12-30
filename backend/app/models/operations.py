@@ -177,8 +177,38 @@ class Volunteer(Base):
     ward_code: Mapped[str] = mapped_column(String(16), nullable=False)
     turf_name: Mapped[str] = mapped_column(String(120), nullable=False)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
+    user_id: Mapped[Optional[str]] = mapped_column(
+        String(64), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     device_pending_wipe: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     last_sync_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class VolunteerShift(Base):
+    __tablename__ = "volunteer_shifts"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "short_id", name="uq_volunteer_shifts_tenant_short_id"),
+        Index("ix_volunteer_shifts_tenant_ward", "tenant_id", "ward_code"),
+        Index("ix_volunteer_shifts_tenant_volunteer", "tenant_id", "volunteer_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(96), primary_key=True)
+    short_id: Mapped[str] = mapped_column(String(48), nullable=False)
+    tenant_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    volunteer_id: Mapped[str] = mapped_column(
+        String(96), ForeignKey("volunteers.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[Optional[str]] = mapped_column(
+        String(64), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    ward_code: Mapped[str] = mapped_column(String(16), nullable=False)
+    tole_id: Mapped[Optional[str]] = mapped_column(String(48), nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=False)
+    ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=False), nullable=True)
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_training: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
 class Notice(Base):

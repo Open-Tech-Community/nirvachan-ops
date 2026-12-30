@@ -11,6 +11,7 @@ from app.routers import (
     admin,
     auth,
     campaign,
+    dashboard,
     events,
     finance,
     health,
@@ -56,6 +57,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(public.router)
     app.include_router(campaign.router)
+    app.include_router(dashboard.router)
     app.include_router(toles.router)
     app.include_router(visits.router)
     app.include_router(voters.router)

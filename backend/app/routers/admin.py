@@ -65,6 +65,17 @@ def add_volunteer(
     clock: datetime = Depends(get_campaign_clock),
 ) -> dict:
     tenant_id = require_tenant_id(user)
+    linked_user_id = None
+    if payload.user_id:
+        linked_user = (
+            db.query(User)
+            .filter(User.id == payload.user_id, User.tenant_id == tenant_id)
+            .first()
+        )
+        if not linked_user:
+            raise HTTPException(status_code=404, detail="Linked user not found in tenant")
+        linked_user_id = linked_user.id
+
     count = db.query(Volunteer).filter(Volunteer.tenant_id == tenant_id).count()
     short_id = f"VOL-{count + 1:02d}"
     vol = Volunteer(
@@ -76,6 +87,7 @@ def add_volunteer(
         ward_code=payload.ward_id,
         turf_name=payload.turf_name.strip(),
         status="active",
+        user_id=linked_user_id,
         device_pending_wipe=False,
         last_sync_at=None,
     )

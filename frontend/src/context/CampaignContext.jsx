@@ -14,6 +14,7 @@ import {
   INITIAL_ADS,
   INITIAL_EVENTS,
   INITIAL_VOLUNTEERS,
+  INITIAL_SHIFTS,
   INITIAL_NOTICES,
   INITIAL_INCIDENTS,
   INITIAL_AUDIT_LOGS,
@@ -28,6 +29,7 @@ import {
 } from '../data/demoData';
 import { TRANSLATIONS } from '../i18n/translations';
 import { parseSanitizedVoterCsv, parseGeoJsonToles } from '../utils/importers';
+import { buildDashboardSummary } from '../utils/dashboardMetrics';
 import {
   apiClient,
   getAuthToken,
@@ -207,6 +209,7 @@ function buildInitialState() {
       ads: [],
       events: [],
       volunteers: [],
+      shifts: [],
       notices: [],
       incidents: [],
       auditLogs: [],
@@ -273,6 +276,7 @@ function buildInitialState() {
     ads: INITIAL_ADS,
     events: INITIAL_EVENTS,
     volunteers: INITIAL_VOLUNTEERS,
+    shifts: INITIAL_SHIFTS,
     notices: INITIAL_NOTICES,
     incidents: INITIAL_INCIDENTS,
     auditLogs: INITIAL_AUDIT_LOGS,
@@ -360,6 +364,13 @@ export function CampaignProvider({ children }) {
     platformSubTab: state.platformSubTab,
   });
   const [toast, setToast] = useState(null);
+  const [dashboardFilters, setDashboardFilters] = useState({
+    timeframe: '14d',
+    wardId: 'ALL',
+    rating: 'ALL',
+    includeTraining: false,
+  });
+  const [serverDashboardSummary, setServerDashboardSummary] = useState(null);
 
   const notify = useCallback((message, tone = 'info') => {
     setToast({ id: Date.now(), message, tone });
@@ -738,6 +749,7 @@ export function CampaignProvider({ children }) {
           visits: [res.visit, ...prev.visits],
           toles: prev.toles.map((tl) => (tl.id === res.tole.id ? res.tole : tl)),
         }));
+        fetchDashboardSummary();
         notify(
           isTraining
             ? 'Training visit saved [TEST] — excluded from official coverage reports.'
@@ -772,6 +784,11 @@ export function CampaignProvider({ children }) {
       ...prev,
       visits: [visitObj, ...prev.visits],
       toles: applyVisitToToles(prev.toles, visitObj),
+      volunteers: prev.volunteers.map((v) =>
+        v.id === visitObj.volunteerId || (v.userId && v.userId === visitObj.volunteerId)
+          ? { ...v, lastSync: `${activeClock.dateAd} ${activeClock.time}` }
+          : v
+      ),
       auditLogs: appendAudit(
         prev.auditLogs,
         isTraining ? 'RECORD_TRAINING_VISIT' : 'RECORD_VISIT',
@@ -818,6 +835,7 @@ export function CampaignProvider({ children }) {
             v.status === 'deactivated' ? { ...v, devicePendingWipe: false } : v
           ),
         }));
+        fetchDashboardSummary();
         notify('Offline sync completed. Window validation & device wipes processed.', 'success');
       } catch (err) {
         notify(err.detail || 'Offline sync failed.', 'error');
@@ -856,9 +874,14 @@ export function CampaignProvider({ children }) {
         rejectedVisits: [...rejected, ...prev.rejectedVisits],
         offlineQueue: [],
         pendingDeviceWipes: [],
-        volunteers: prev.volunteers.map((v) =>
-          v.status === 'deactivated' ? { ...v, devicePendingWipe: false } : v
-        ),
+        volunteers: prev.volunteers.map((v) => {
+          if (v.status === 'deactivated') return { ...v, devicePendingWipe: false };
+          const actorId = prev.authUser?.id || (activeRole.id === 'volunteer' ? 'VOL-01' : null);
+          if (v.id === actorId || (v.userId && v.userId === actorId)) {
+            return { ...v, lastSync: `${activeClock.dateAd} ${activeClock.time}` };
+          }
+          return v;
+        }),
         auditLogs: appendAudit(prev.auditLogs, 'OFFLINE_SYNC_COMPLETE', summary),
       };
     });
@@ -1150,6 +1173,7 @@ export function CampaignProvider({ children }) {
       ...prev,
       voters: [],
       visits: [],
+      shifts: [],
       offlineQueue: [],
       rejectedVisits: [],
       followUps: [],
@@ -1417,6 +1441,171 @@ export function CampaignProvider({ children }) {
       };
     });
     notify('Volunteer status updated.', 'info');
+  };
+
+  const fetchDashboardSummary = useCallback(
+    async (overrideFilters) => {
+      const f = overrideFilters || dashboardFilters;
+      if (IS_DEMO_MODE || !state.authUser || state.authUser.portal === 'platform') {
+        return buildDashboardSummary(state, f, activeClock, activeRole);
+      }
+      try {
+        const params = new URLSearchParams({
+          timeframe: f.timeframe || '14d',
+          wardId: activeRole.wardRestricted ? activeRole.assignedWardId || 'W3' : f.wardId || 'ALL',
+          rating: f.rating || 'ALL',
+          includeTraining: String(Boolean(f.includeTraining)),
+        });
+        const res = await apiClient.get(`/dashboard/summary?${params.toString()}`);
+        setServerDashboardSummary(res);
+        return res;
+      } catch {
+        return buildDashboardSummary(state, f, activeClock, activeRole);
+      }
+    },
+    [dashboardFilters, state, activeClock, activeRole]
+  );
+
+  useEffect(() => {
+    if (IS_DEMO_MODE || !state.authUser || state.authUser.portal === 'platform') return;
+    fetchDashboardSummary(dashboardFilters);
+  }, [
+    state.authUser?.id,
+    dashboardFilters.timeframe,
+    dashboardFilters.wardId,
+    dashboardFilters.rating,
+    dashboardFilters.includeTraining,
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const checkInShift = async ({ wardId, toleId = null }) => {
+    const isTraining = state.trainingMode;
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/volunteers/shifts/check-in', {
+          wardId,
+          toleId: toleId || null,
+          isTraining,
+        });
+        setState((prev) => ({
+          ...prev,
+          shifts: [res.shift, ...(prev.shifts || [])],
+        }));
+        fetchDashboardSummary();
+        notify('Field shift checked in.', 'success');
+        return { ok: true, shift: res.shift };
+      } catch (err) {
+        notify(err.detail || 'Failed to start field shift.', 'error');
+        return { ok: false, reason: err.detail };
+      }
+    }
+
+    const vol =
+      state.volunteers.find((v) => v.userId && v.userId === state.authUser?.id) ||
+      state.volunteers.find(
+        (v) =>
+          v.name.toLowerCase() === (state.authUser?.nameEn || '').split('(')[0].trim().toLowerCase()
+      ) ||
+      (activeRole.id === 'volunteer' ? state.volunteers.find((v) => v.id === 'VOL-01') : null) ||
+      {
+        id: activeRole.id === 'volunteer' ? 'VOL-01' : `DESK-${activeRole.id.toUpperCase()}`,
+        name: state.authUser?.nameEn?.split('(')[0].trim() || activeRole.nameEn,
+      };
+
+    const existingOpen = (state.shifts || []).find(
+      (sh) => !sh.endedAt && (sh.volunteerId === vol.id || (state.authUser?.id && sh.userId === state.authUser.id))
+    );
+    if (existingOpen) {
+      notify('An active field shift is already open.', 'warning');
+      return { ok: false, reason: 'SHIFT_ALREADY_ACTIVE' };
+    }
+
+    const newShift = {
+      id: `SHF-${String((state.shifts || []).length + 1).padStart(3, '0')}`,
+      volunteerId: vol.id,
+      volunteerName: vol.name,
+      userId: state.authUser?.id || null,
+      wardId,
+      toleId: toleId || null,
+      startedAt: `${activeClock.dateAd}T${activeClock.time}:00`,
+      endedAt: null,
+      durationMinutes: 0,
+      isTraining,
+    };
+    setState((prev) => ({
+      ...prev,
+      shifts: [newShift, ...(prev.shifts || [])],
+      volunteers: prev.volunteers.map((v) =>
+        v.id === vol.id ? { ...v, lastSync: `${activeClock.dateAd} ${activeClock.time}` } : v
+      ),
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        'VOLUNTEER_SHIFT_START',
+        `${vol.id} · ${wardId}${toleId ? ` · ${toleId}` : ''}`
+      ),
+    }));
+    notify('Field shift checked in.', 'success');
+    return { ok: true, shift: newShift };
+  };
+
+  const checkOutShift = async (shiftId = null) => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await apiClient.post('/volunteers/shifts/check-out', {
+          shiftId: shiftId || null,
+        });
+        setState((prev) => ({
+          ...prev,
+          shifts: (prev.shifts || []).map((sh) => (sh.id === res.shift.id ? res.shift : sh)),
+        }));
+        fetchDashboardSummary();
+        notify(`Field shift ended (${res.shift.durationMinutes} min).`, 'success');
+        return { ok: true, shift: res.shift };
+      } catch (err) {
+        notify(err.detail || 'Failed to end field shift.', 'error');
+        return { ok: false, reason: err.detail };
+      }
+    }
+
+    const vol =
+      state.volunteers.find((v) => v.userId && v.userId === state.authUser?.id) ||
+      state.volunteers.find(
+        (v) =>
+          v.name.toLowerCase() === (state.authUser?.nameEn || '').split('(')[0].trim().toLowerCase()
+      ) ||
+      (activeRole.id === 'volunteer' ? state.volunteers.find((v) => v.id === 'VOL-01') : null);
+
+    const openShift = (state.shifts || []).find((sh) => {
+      if (sh.endedAt) return false;
+      if (shiftId) return sh.id === shiftId;
+      if (state.authUser?.id && sh.userId === state.authUser.id) return true;
+      if (vol && sh.volunteerId === vol.id) return true;
+      return !vol && sh.volunteerId === `DESK-${activeRole.id.toUpperCase()}`;
+    });
+    if (!openShift) {
+      notify('No active open shift found to check out.', 'warning');
+      return { ok: false };
+    }
+
+    const startedMs = Date.parse(`${openShift.startedAt}Z`);
+    const endedIso = `${activeClock.dateAd}T${activeClock.time}:00`;
+    const endedMs = Date.parse(`${endedIso}Z`);
+    const durationMinutes =
+      !Number.isNaN(startedMs) && !Number.isNaN(endedMs)
+        ? Math.max(1, Math.floor((endedMs - startedMs) / 60000))
+        : 30;
+    const closedShift = { ...openShift, endedAt: endedIso, durationMinutes };
+
+    setState((prev) => ({
+      ...prev,
+      shifts: (prev.shifts || []).map((sh) => (sh.id === openShift.id ? closedShift : sh)),
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        'VOLUNTEER_SHIFT_END',
+        `${openShift.id} · ${durationMinutes} min (${openShift.wardId})`
+      ),
+    }));
+    notify(`Field shift ended (${durationMinutes} min).`, 'success');
+    return { ok: true, shift: closedShift };
   };
 
   // F15: Polling desk updates
@@ -1902,6 +2091,26 @@ export function CampaignProvider({ children }) {
     };
   }, [state.toles, state.transactions, state.ads, state.config, state.followUps, state.volunteers, state.publicFinanceSummary, state.authUser]);
 
+  const localDashboardSummary = useMemo(
+    () => buildDashboardSummary(state, dashboardFilters, activeClock, activeRole),
+    [state, dashboardFilters, activeClock, activeRole]
+  );
+
+  const dashboardSummary = useMemo(() => {
+    if (!IS_DEMO_MODE && serverDashboardSummary) {
+      return serverDashboardSummary;
+    }
+    return localDashboardSummary;
+  }, [serverDashboardSummary, localDashboardSummary]);
+
+  const globalAlerts = useMemo(
+    () =>
+      (!IS_DEMO_MODE && serverDashboardSummary
+        ? serverDashboardSummary.alerts
+        : localDashboardSummary.alerts) || [],
+    [serverDashboardSummary, localDashboardSummary]
+  );
+
   const setPortalView = (portalView) => setState((prev) => ({ ...prev, portalView }));
   const setPlatformSubTab = (platformSubTab) => setState((prev) => ({ ...prev, platformSubTab }));
 
@@ -2357,6 +2566,13 @@ export function CampaignProvider({ children }) {
         activeRole,
         activeClock,
         metrics,
+        dashboardSummary,
+        globalAlerts,
+        dashboardFilters,
+        setDashboardFilters,
+        fetchDashboardSummary,
+        checkInShift,
+        checkOutShift,
         toast,
         setToast,
         notify,

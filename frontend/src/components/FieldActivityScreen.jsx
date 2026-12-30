@@ -1,9 +1,18 @@
 import React, { useState, useMemo } from 'react';
-import { RefreshCw, Clock, CheckCircle2, AlertOctagon, Search } from 'lucide-react';
+import { RefreshCw, Clock, CheckCircle2, AlertOctagon, Search, Play, Square } from 'lucide-react';
 import { useCampaign } from '../context/CampaignContext';
 
 export default function FieldActivityScreen() {
-  const { state, t, activeRole, activeClock, recordVisit, syncOfflineQueue } = useCampaign();
+  const {
+    state,
+    t,
+    activeRole,
+    activeClock,
+    recordVisit,
+    syncOfflineQueue,
+    checkInShift,
+    checkOutShift,
+  } = useCampaign();
   const lang = state.lang;
   const ft = t.field;
 
@@ -25,6 +34,41 @@ export default function FieldActivityScreen() {
   const [visitQuery, setVisitQuery] = useState('');
 
   const selectedTole = availableToles.find((tl) => tl.id === selectedToleId) || availableToles[0];
+
+  const [shiftWardId, setShiftWardId] = useState(
+    activeRole.wardRestricted ? activeRole.assignedWardId : availableToles[0]?.wardId || 'W3'
+  );
+  const [shiftToleId, setShiftToleId] = useState('');
+
+  const effectiveShiftWard = activeRole.wardRestricted ? activeRole.assignedWardId : shiftWardId;
+
+  const myActiveShift = useMemo(() => {
+    const matchedVol =
+      (state.volunteers || []).find((v) => v.userId && v.userId === state.authUser?.id) ||
+      (state.volunteers || []).find(
+        (v) =>
+          v.name.toLowerCase() === (state.authUser?.nameEn || '').split('(')[0].trim().toLowerCase()
+      ) ||
+      (activeRole.id === 'volunteer' ? (state.volunteers || []).find((v) => v.id === 'VOL-01') : null);
+
+    return (state.shifts || []).find((sh) => {
+      if (sh.endedAt) return false;
+      if (state.authUser?.id && sh.userId === state.authUser.id) return true;
+      if (matchedVol && sh.volunteerId === matchedVol.id) return true;
+      return !matchedVol && sh.volunteerId === `DESK-${activeRole.id.toUpperCase()}`;
+    });
+  }, [state.shifts, state.volunteers, state.authUser, activeRole.id]);
+
+  const elapsedShiftLabel = useMemo(() => {
+    if (!myActiveShift) return '';
+    const startMs = Date.parse(`${myActiveShift.startedAt}Z`);
+    const nowMs = Date.parse(`${activeClock.dateAd}T${activeClock.time}:00Z`);
+    if (Number.isNaN(startMs) || Number.isNaN(nowMs) || nowMs < startMs) return '0m';
+    const mins = Math.floor((nowMs - startMs) / 60000);
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  }, [myActiveShift, activeClock.dateAd, activeClock.time]);
 
   const handleRecord = (e) => {
     e.preventDefault();
@@ -74,6 +118,83 @@ export default function FieldActivityScreen() {
 
   return (
     <div className="space-y-6">
+      {/* Field Shift Check-In / Check-Out Bar */}
+      <div className="bg-white border border-[#e5e3dc] rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+              myActiveShift ? 'bg-[#155739]' : 'bg-[#a0a5ab]'
+            }`}
+          />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[#111315]">{ft.shiftTitle}</p>
+            {myActiveShift ? (
+              <p className="text-[11px] text-[#155739] font-mono">
+                {ft.shiftActiveLabel} {(myActiveShift.startedAt || '').slice(11, 16)} ·{' '}
+                {myActiveShift.wardId}
+                {myActiveShift.toleId ? ` · ${myActiveShift.toleId}` : ''} ({elapsedShiftLabel})
+              </p>
+            ) : (
+              <p className="text-[11px] text-[#666b70]">{ft.shiftOffLabel}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {!myActiveShift ? (
+            <>
+              <select
+                aria-label={ft.shiftWardLabel}
+                value={effectiveShiftWard}
+                disabled={activeRole.wardRestricted}
+                onChange={(e) => setShiftWardId(e.target.value)}
+                className="px-2.5 py-1.5 border border-[#d4d2c9] rounded bg-white disabled:bg-[#f4f3ef]"
+              >
+                {state.wards.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.id} · {lang === 'ne' ? w.nameNe : w.nameEn}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label={ft.shiftToleOptional}
+                value={shiftToleId}
+                onChange={(e) => setShiftToleId(e.target.value)}
+                className="px-2.5 py-1.5 border border-[#d4d2c9] rounded bg-white"
+              >
+                <option value="">{ft.shiftToleOptional}</option>
+                {availableToles
+                  .filter((tl) => tl.wardId === effectiveShiftWard)
+                  .map((tl) => (
+                    <option key={tl.id} value={tl.id}>
+                      {tl.id} · {lang === 'ne' ? tl.nameNe : tl.nameEn}
+                    </option>
+                  ))}
+              </select>
+              <button
+                type="button"
+                onClick={() =>
+                  checkInShift({ wardId: effectiveShiftWard, toleId: shiftToleId || null })
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#155739] hover:bg-[#10442c] text-white font-semibold cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" />
+                {ft.shiftStartBtn}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => checkOutShift(myActiveShift.id)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#9e1b24] hover:bg-[#82141c] text-white font-semibold cursor-pointer"
+            >
+              <Square className="w-3.5 h-3.5" />
+              {ft.shiftEndBtn}
+            </button>
+          )}
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-6 bg-white border border-[#e5e3dc] rounded-lg p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-[#eceae3] pb-3">
